@@ -17,6 +17,7 @@ build/treesheets/language/
 TS/scripts/\.con\.log
 # In-tree build
 TS/treesheets
+TS/TreeSheets
 TS/2
 
 # In-tree build CMake files
@@ -27,6 +28,7 @@ cmake_install.cmake
 CMakeLists.txt.user
 # Build directory for out-of-tree builds
 _build/
+_build_podman/
 _build_win32/
 
 TreeSheets/.vs
