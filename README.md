@@ -15,6 +15,17 @@ It's like a mind mapper, but more organized and compact.
 It's like an outliner, but in more than one dimension.
 It's like a text editor, but with structure.
 
+Keyboard editing
+----------------
+
+Move across grids with `hjkl` or stay in the current grid with `HJKL`. Hold `Alt` to move
+the cell instead. Press `f` to jump to a visible cell by its letters, or `F` for this grid
+only. `Tab` zooms in and `Shift+Tab` zooms out. `t` and `T` step through cells in row order.
+`e` enters a child grid, `E` returns to the parent, and `Shift+Enter` creates a child grid.
+Use `i` to insert, `Esc` to finish, `u` to undo.
+Press `\` to find a menu action, `gs` to jump to a cell, or `g"` to browse registers.
+`F1` opens searchable help. Try `:help ciw` or see the [keyboard guide](TS/docs/TreeSheets.md).
+
 Community
 ---------
 If you like, you are kindly invited to join the [Discord channel](https://discord.gg/HAfKkJz) and 

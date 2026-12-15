@@ -49,6 +49,7 @@ struct Cell {
     // Whether a partial undo snapshot that is still pending reuses this cell, see
     // Document::FinishUndo().
     bool reusedbyundo {false};
+    uint64_t mark {0};
     wxString note;
     shared_ptr<const wxString> formula;  // for CT_FORMULA, see SyncFormula()
 
@@ -203,7 +204,7 @@ struct Cell {
                                      by - cell_margin + ycenteroff + g_margin_extra / 2,
                                      txs + cell_margin * 2 + g_margin_extra,
                                      tys + cell_margin * 2 + g_margin_extra, sys->roundness);
-            // FIXME: this half a g_margin_extra is a bit of hack
+                // FIXME: this half a g_margin_extra is a bit of hack
             }
         }
         dc.SetTextBackground(wxactualcellcolor);
@@ -263,9 +264,9 @@ struct Cell {
     // with the grid by the room right of it (see AlignContent()). Text drawn as a blob only has
     // its own width, so there alignment only lines up the lines with each other.
     int TextAlignWidth(int ixs) const {
-        auto w = drawstyle != DS_GRID      ? txs
-                 : roombesidegrid >= 0     ? txs + roombesidegrid
-                                           : sx - g_margin_extra * 2;
+        auto w = drawstyle != DS_GRID  ? txs
+                 : roombesidegrid >= 0 ? txs + roombesidegrid
+                                       : sx - g_margin_extra * 2;
         return w - ixs - 4;
     }
 
@@ -467,9 +468,7 @@ struct Cell {
 
     void ResetLayout() {
         Reset();
-        if (parent != nullptr) {
-            parent->ResetLayout();
-        }
+        if (parent != nullptr) { parent->ResetLayout(); }
     }
 
     template<typename DC>
@@ -533,7 +532,7 @@ struct Cell {
         }
     }
 
-    Grid* AddGrid(int x = 1, int y = 1) {
+    Grid *AddGrid(int x = 1, int y = 1) {
         if (!grid) {
             grid = make_shared<Grid>(x, y, this);
             grid->InitCells(this);
@@ -556,7 +555,8 @@ struct Cell {
         return this;
     }
 
-    static Cell *LoadWhich(wxDataInputStream &dis, Cell *_p, int &numcells, int &textbytes, Cell *&ics) {
+    static Cell *LoadWhich(wxDataInputStream &dis, Cell *_p, int &numcells, int &textbytes,
+                           Cell *&ics) {
         auto c = make_unique<Cell>(_p, nullptr, dis.Read8());
         numcells++;
         if (sys->versionlastloaded >= 8) {
@@ -641,7 +641,8 @@ struct Cell {
             original = nullptr;
             grid = gridclone;
             if (!HasText()) {
-                grid->MergeWithParent(parent->grid, selection, document, pastemode, plain);  // deletes grid/this.
+                grid->MergeWithParent(parent->grid, selection, document, pastemode,
+                                      plain);  // deletes grid/this.
             } else if (plain) {
                 InheritStyle(this, parent->grid.get());
             }

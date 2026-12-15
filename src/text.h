@@ -919,7 +919,7 @@ struct Text {
         leftoffset = h;
         auto i = 0;
         auto lines = 0;
-        auto searchfound = IsInSearch();
+        auto searchfound = sys->darkennonmatchingcells && IsInSearch();
         auto istag = cell->IsTag(doc);
         auto align = cell->tiny ? TEXTALIGN_LEFT : cell->TextAlign();
         auto bd = GetBidi();
@@ -1210,6 +1210,15 @@ struct Text {
         };
         std::vector<BidiPiece> pieces;
 
+        if (!doc->vim.Typing() && s.cursor == s.cursorend && s.cursor < t.Len()) {
+            bool drawn = false;
+            ForEachRangeRect(doc, dc, s.cursor, s.cursor + 1, maxcolwidth,
+                             [&](int x, int y, int w, int rh) {
+                                 drawn = true;
+                                 doc->DrawShade(dc, {x, y, w, rh}, wxColour(65, 135, 225, 150));
+                             });
+            if (drawn) { return; }
+        }
         if (s.cursor != s.cursorend) {
             // A range selection changes far less often than the plain typing caret below, so it
             // isn't worth caching.

@@ -250,6 +250,7 @@ struct DropTarget : wxDropTarget {
         doc->ClearMultiSel();
         doc->SelectHover();
         doc->Drop();
+        doc->vim.External();
         doc->UpdateLayout();
         canvas->Refresh();
         return wxDragCopy;

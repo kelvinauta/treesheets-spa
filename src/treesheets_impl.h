@@ -86,9 +86,7 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
             errormessage = RunLobster(filename, code);
         } catch (const std::exception &e) {
             errormessage = std::string("internal error running script: ") + e.what();
-        } catch (...) {
-            errormessage = "internal error running script: unknown exception";
-        }
+        } catch (...) { errormessage = "internal error running script: unknown exception"; }
 
         Relayout();
         document->canvas->Refresh();
@@ -102,6 +100,7 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
                 document->ScrollOrZoom(true);
                 sys->frame->UpdateStatus(document->selected, true);
             }
+            selecteddoc->vim.External();
             selecteddoc = nullptr;
         }
 
@@ -223,8 +222,9 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
 
     ibox SelectionBox() override {
         auto &selection = document->selected;
-        return selection.grid ? ibox(icoord(selection.x, selection.y), icoord(selection.xs, selection.ys))
-                      : ibox(icoord(0, 0), icoord(0, 0));
+        return selection.grid
+                   ? ibox(icoord(selection.x, selection.y), icoord(selection.xs, selection.ys))
+                   : ibox(icoord(0, 0), icoord(0, 0));
     }
 
     void GoToChild(int n) override {
@@ -234,8 +234,7 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
     }
 
     void GoToColumnRow(int x, int y) override {
-        if (current->grid && x >= 0 && x < current->grid->xs && y >= 0 &&
-            y < current->grid->ys) {
+        if (current->grid && x >= 0 && x < current->grid->xs && y >= 0 && y < current->grid->ys) {
             current = current->grid->C(x, y).get();
         }
     }
@@ -487,12 +486,12 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
     }
 
     void CloseAgentSocket() override {
-        #ifdef TS_AGENT_SERVER
-            // Queued, so the socket stays open until the reply to the running request is sent.
-            if (sys->frame->app->agent_server) {
-                wxQueueEvent(sys->frame, new wxCommandEvent(wxEVT_MENU, A_AGENTSERVER));
-            }
-        #endif
+#ifdef TS_AGENT_SERVER
+        // Queued, so the socket stays open until the reply to the running request is sent.
+        if (sys->frame->app->agent_server) {
+            wxQueueEvent(sys->frame, new wxCommandEvent(wxEVT_MENU, A_AGENTSERVER));
+        }
+#endif
     }
 
     void SetWindowSize(int width, int height) override { sys->frame->SetSize(width, height); }
@@ -694,8 +693,7 @@ struct TreeSheetsScriptImpl : public ScriptInterface {
     bool ExportImage(std::string_view filename) override {
         Relayout();
         return Drawn(current) &&
-               document->ExportImage(wxString::FromUTF8(filename.data(), filename.size()),
-                                     current);
+               document->ExportImage(wxString::FromUTF8(filename.data(), filename.size()), current);
     }
 
     ibox ScreenRect() override {

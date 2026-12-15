@@ -37,6 +37,7 @@ struct Grid {
     bool horiz {false};
     bool tinyborder {false};
     bool folded {false};
+    wxPoint lastchild {0, 0};
 
     unique_ptr<Cell> &C(int x, int y) {
         ASSERT(x >= 0 && y >= 0 && x < xs && y < ys);
@@ -48,50 +49,49 @@ struct Grid {
         return cells[x + y * xs].get();
     }
 
-    #define foreachcell(c)                \
-        for (int y = 0; y < ys; y++)      \
-            for (int x = 0; x < xs; x++)  \
-                for (bool _f = true; _f;) \
-                    for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
+#define foreachcell(c)                \
+    for (int y = 0; y < ys; y++)      \
+        for (int x = 0; x < xs; x++)  \
+            for (bool _f = true; _f;) \
+                for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
 
-    #define foreachcellconst(c)           \
-        for (int y = 0; y < ys; y++)      \
-            for (int x = 0; x < xs; x++)  \
-                for (bool _f = true; _f;) \
-                    for (Cell *c = C(x, y); _f; _f = false)
+#define foreachcellconst(c)           \
+    for (int y = 0; y < ys; y++)      \
+        for (int x = 0; x < xs; x++)  \
+            for (bool _f = true; _f;) \
+                for (Cell *c = C(x, y); _f; _f = false)
 
-    #define foreachcellrev(c)                 \
-        for (int y = ys - 1; y >= 0; y--)     \
-            for (int x = xs - 1; x >= 0; x--) \
-                for (bool _f = true; _f;)     \
-                    for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
-    #define foreachcelly(c)           \
+#define foreachcellrev(c)                 \
+    for (int y = ys - 1; y >= 0; y--)     \
+        for (int x = xs - 1; x >= 0; x--) \
+            for (bool _f = true; _f;)     \
+                for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
+#define foreachcelly(c)           \
+    for (int y = 0; y < ys; y++)  \
+        for (bool _f = true; _f;) \
+            for (unique_ptr<Cell> &c = C(0, y); _f; _f = false)
+#define foreachcellcolumn(c)          \
+    for (int x = 0; x < xs; x++)      \
         for (int y = 0; y < ys; y++)  \
             for (bool _f = true; _f;) \
-                for (unique_ptr<Cell> &c = C(0, y); _f; _f = false)
-    #define foreachcellcolumn(c)          \
-        for (int x = 0; x < xs; x++)      \
-            for (int y = 0; y < ys; y++)  \
-                for (bool _f = true; _f;) \
-                    for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
-    #define foreachcellinsel(c, s)                 \
-        for (int y = s.y; y < s.y + s.ys; y++)     \
-            for (int x = s.x; x < s.x + s.xs; x++) \
-                for (bool _f = true; _f;)          \
-                    for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
-    #define foreachcellinselrev(c, s)                   \
-        for (int y = s.y + s.ys - 1; y >= s.y; y--)     \
-            for (int x = s.x + s.xs - 1; x >= s.x; x--) \
-                for (bool _f = true; _f;)               \
-                    for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
-    #define foreachcellingrid(c, g)         \
-        for (int y = 0; y < g->ys; y++)     \
-            for (int x = 0; x < g->xs; x++) \
-                for (bool _f = true; _f;)   \
-                    for (unique_ptr<Cell> &c = g->C(x, y); _f; _f = false)
+                for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
+#define foreachcellinsel(c, s)                 \
+    for (int y = s.y; y < s.y + s.ys; y++)     \
+        for (int x = s.x; x < s.x + s.xs; x++) \
+            for (bool _f = true; _f;)          \
+                for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
+#define foreachcellinselrev(c, s)                   \
+    for (int y = s.y + s.ys - 1; y >= s.y; y--)     \
+        for (int x = s.x + s.xs - 1; x >= s.x; x--) \
+            for (bool _f = true; _f;)               \
+                for (unique_ptr<Cell> &c = C(x, y); _f; _f = false)
+#define foreachcellingrid(c, g)         \
+    for (int y = 0; y < g->ys; y++)     \
+        for (int x = 0; x < g->xs; x++) \
+            for (bool _f = true; _f;)   \
+                for (unique_ptr<Cell> &c = g->C(x, y); _f; _f = false)
 
-    Grid(int _xs, int _ys, Cell *_c = nullptr)
-        : xs(_xs), ys(_ys), cell(_c), cells(_xs * _ys) {
+    Grid(int _xs, int _ys, Cell *_c = nullptr) : xs(_xs), ys(_ys), cell(_c), cells(_xs * _ys) {
         InitColWidths();
         SetOrient();
     }
@@ -125,7 +125,8 @@ struct Grid {
     }
 
     unique_ptr<Cell> CloneSel(const Selection &sel) {
-        auto cl = make_unique<Cell>(nullptr, sel.grid->cell, CT_DATA, make_shared<Grid>(sel.xs, sel.ys));
+        auto cl =
+            make_unique<Cell>(nullptr, sel.grid->cell, CT_DATA, make_shared<Grid>(sel.xs, sel.ys));
         foreachcellinsel(c, sel) cl->grid->C(x - sel.x, y - sel.y) = c->Clone(cl.get());
         loop(i, sel.xs) cl->grid->colwidths[i] = sel.grid->colwidths[sel.x + i];
         return cl;
@@ -235,11 +236,17 @@ struct Grid {
         int last = static_cast<int>(offsets.size());
         for (int n = last; first < n;) {
             int m = (first + n) / 2;
-            if (offsets[m] + sizes[m] <= lo) first = m + 1; else n = m;
+            if (offsets[m] + sizes[m] <= lo)
+                first = m + 1;
+            else
+                n = m;
         }
         for (int f = first; f < last;) {
             int m = (f + last) / 2;
-            if (offsets[m] < hi) f = m + 1; else last = m;
+            if (offsets[m] < hi)
+                f = m + 1;
+            else
+                last = m;
         }
         return {first, last};
     }
@@ -267,17 +274,18 @@ struct Grid {
                 int yoff) {
         auto [x0, x1, y0, y1] =
             OverlappingCells(doc->scrollx - bx, doc->maxx - bx, doc->scrolly - by, doc->maxy - by);
-        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
-            auto &c = C(x, y);
-            int cx = bx + c->ox;
-            int cy = by + c->oy;
-            if (cx < doc->maxx && cx + c->sx > doc->scrollx && cy < doc->maxy &&
-                cy + c->sy > doc->scrolly) {
-                c->Render(doc, cx, cy, dc, depth + 1, x == 0 ? view_margin : g_line_width,
-                          x == xs - 1 ? view_margin : 0, y == 0 ? view_margin : g_line_width,
-                          y == ys - 1 ? view_margin : 0, colwidths[x], cell_margin);
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                auto &c = C(x, y);
+                int cx = bx + c->ox;
+                int cy = by + c->oy;
+                if (cx < doc->maxx && cx + c->sx > doc->scrollx && cy < doc->maxy &&
+                    cy + c->sy > doc->scrolly) {
+                    c->Render(doc, cx, cy, dc, depth + 1, x == 0 ? view_margin : g_line_width,
+                              x == xs - 1 ? view_margin : 0, y == 0 ? view_margin : g_line_width,
+                              y == ys - 1 ? view_margin : 0, colwidths[x], cell_margin);
+                }
             }
-        }
 
         xoff = C(0, 0)->ox - view_margin - view_grid_outer_spacing - 1;
         yoff = C(0, 0)->oy - view_margin - view_grid_outer_spacing - 1;
@@ -378,7 +386,8 @@ struct Grid {
                      maxy - yoff - view_grid_outer_spacing + 1 + view_margin);
             // Not when only cells inside of it are drawn (Copy as SVG). The rounded corners reach
             // in by less than a third of their radius.
-            if (!wxRect(r).Deflate(1 + sys->roundness / 3)
+            if (!wxRect(r)
+                     .Deflate(1 + sys->roundness / 3)
                      .Contains(wxRect(doc->scrollx, doc->scrolly, doc->maxx - doc->scrollx,
                                       doc->maxy - doc->scrolly))) {
                 DrawRoundedOutlines(dc, LightColor(bordercolor), r.x, r.y, r.width, r.height,
@@ -391,67 +400,70 @@ struct Grid {
         // Each cell reacts to a point up to g_line_width + g_selmargin outside of it (see below).
         int m = g_line_width + g_selmargin;
         auto [x0, x1, y0, y1] = OverlappingCells(px - m, px + m + 1, py - m, py + m + 1);
-        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
-            auto &c = C(x, y);
-            int bx = px - c->ox;
-            int by = py - c->oy;
-            // The note triangle sits on the top-right corner, with the margins Render() gives.
-            if (auto r = Cell::NoteRect(c->sx + (x == xs - 1 ? view_margin : 0),
-                                        -(y == 0 ? view_margin : g_line_width));
-                c->ShowsNote(doc) && r.Contains(bx, by)) {
-                doc->hover = Selection(cell->grid, x, y, 1, 1);
-                r.Offset(c->GetX(doc), c->GetY(doc));
-                doc->hovernote = r;
-                return;
-            }
-            if (bx >= 0 && by >= -g_line_width - g_selmargin && bx < c->sx && by < g_selmargin) {
-                doc->hover = Selection(cell->grid, x, y, 1, 0);
-                return;
-            }
-            if (bx >= 0 && by >= c->sy - g_selmargin && bx < c->sx &&
-                by < c->sy + g_line_width + g_selmargin) {
-                doc->hover = Selection(cell->grid, x, y + 1, 1, 0);
-                return;
-            }
-            if (bx >= -g_line_width - g_selmargin && by >= 0 && bx < g_selmargin && by < c->sy) {
-                doc->hover = Selection(cell->grid, x, y, 0, 1);
-                return;
-            }
-            if (bx >= c->sx - g_selmargin && by >= 0 && bx < c->sx + g_line_width + g_selmargin &&
-                by < c->sy) {
-                doc->hover = Selection(cell->grid, x + 1, y, 0, 1);
-                return;
-            }
-            if (c->IsInside(bx, by)) {
-                if (c->GridShown(doc)) { c->grid->FindXY(doc, bx, by, dc); }
-                if (doc->hover.grid) { return; }
-                doc->hover = Selection(cell->grid, x, y, 1, 1);
-                if (auto r = c->text.FoldIconRect(); r.Contains(bx, by)) {
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                auto &c = C(x, y);
+                int bx = px - c->ox;
+                int by = py - c->oy;
+                // The note triangle sits on the top-right corner, with the margins Render() gives.
+                if (auto r = Cell::NoteRect(c->sx + (x == xs - 1 ? view_margin : 0),
+                                            -(y == 0 ? view_margin : g_line_width));
+                    c->ShowsNote(doc) && r.Contains(bx, by)) {
+                    doc->hover = Selection(cell->grid, x, y, 1, 1);
                     r.Offset(c->GetX(doc), c->GetY(doc));
-                    doc->hoverfoldicon = r;
+                    doc->hovernote = r;
+                    return;
                 }
-                if (c->HasText()) {
-                    c->text.FindCursor(doc, bx, by - c->ycenteroff, dc, doc->hover, colwidths[x]);
-                    if (auto *k = c->text.LinkAt(doc, dc, bx + c->GetX(doc), by + c->GetY(doc),
-                                                 doc->hover.cursor, colwidths[x], doc->hoverlink)) {
-                        doc->hoverlinkstart = k->start;
-                    }
-                    if (c->text.CheckBox() != 0) {
-                        c->text.ForEachRangeRect(doc, dc, 0, 1, colwidths[x],
-                                                 [&](int rx, int ry, int w, int rh) {
-                                                     const auto r =
-                                                         Text::CheckBoxCircle(rx, ry, w, rh);
-                                                     if (r.Union({rx, ry, w, rh + 1})
-                                                             .Contains(bx + c->GetX(doc),
-                                                                       by + c->GetY(doc))) {
-                                                         doc->hovercheck = r;
-                                                     }
-                                                 });
-                    }
+                if (bx >= 0 && by >= -g_line_width - g_selmargin && bx < c->sx &&
+                    by < g_selmargin) {
+                    doc->hover = Selection(cell->grid, x, y, 1, 0);
+                    return;
                 }
-                return;
+                if (bx >= 0 && by >= c->sy - g_selmargin && bx < c->sx &&
+                    by < c->sy + g_line_width + g_selmargin) {
+                    doc->hover = Selection(cell->grid, x, y + 1, 1, 0);
+                    return;
+                }
+                if (bx >= -g_line_width - g_selmargin && by >= 0 && bx < g_selmargin &&
+                    by < c->sy) {
+                    doc->hover = Selection(cell->grid, x, y, 0, 1);
+                    return;
+                }
+                if (bx >= c->sx - g_selmargin && by >= 0 &&
+                    bx < c->sx + g_line_width + g_selmargin && by < c->sy) {
+                    doc->hover = Selection(cell->grid, x + 1, y, 0, 1);
+                    return;
+                }
+                if (c->IsInside(bx, by)) {
+                    if (c->GridShown(doc)) { c->grid->FindXY(doc, bx, by, dc); }
+                    if (doc->hover.grid) { return; }
+                    doc->hover = Selection(cell->grid, x, y, 1, 1);
+                    if (auto r = c->text.FoldIconRect(); r.Contains(bx, by)) {
+                        r.Offset(c->GetX(doc), c->GetY(doc));
+                        doc->hoverfoldicon = r;
+                    }
+                    if (c->HasText()) {
+                        c->text.FindCursor(doc, bx, by - c->ycenteroff, dc, doc->hover,
+                                           colwidths[x]);
+                        if (auto *k =
+                                c->text.LinkAt(doc, dc, bx + c->GetX(doc), by + c->GetY(doc),
+                                               doc->hover.cursor, colwidths[x], doc->hoverlink)) {
+                            doc->hoverlinkstart = k->start;
+                        }
+                        if (c->text.CheckBox() != 0) {
+                            c->text.ForEachRangeRect(
+                                doc, dc, 0, 1, colwidths[x], [&](int rx, int ry, int w, int rh) {
+                                    const auto r = Text::CheckBoxCircle(rx, ry, w, rh);
+                                    if (r.Union({rx, ry, w, rh + 1})
+                                            .Contains(bx + c->GetX(doc), by + c->GetY(doc))) {
+                                        doc->hovercheck = r;
+                                    }
+                                });
+                        }
+                    }
+                    return;
+                }
             }
-        }
     }
 
     Cell *FindLink(const Selection &sel, Cell *link, Cell *best, bool &lastthis, bool &stylematch,
@@ -523,7 +535,8 @@ struct Grid {
             return {x - 1, c->GetY(doc), g_line_width + 2, c->sy};
         }
         auto *c = C(sel.x, sel.y - static_cast<int>(sel.y == ys)).get();
-        int y = c->GetY(doc) + (c->sy + g_line_width + cell_margin) * static_cast<int>(sel.y == ys) -
+        int y = c->GetY(doc) +
+                (c->sy + g_line_width + cell_margin) * static_cast<int>(sel.y == ys) -
                 g_line_width - cell_margin;
         return {c->GetX(doc), y - 1, c->sx, g_line_width + 2};
     }
@@ -539,13 +552,11 @@ struct Grid {
     template<typename DC> static void DrawInsertLine(Document *doc, DC &dc, const wxRect &r) {
         dc.SetPen(sys->pen_thinselect);
         if (r.height > r.width) {
-            loop(line, r.width)
-                dc.DrawLine(r.x + line, max(r.y, doc->scrolly), r.x + line,
-                            min(r.y + r.height, doc->maxy));
+            loop(line, r.width) dc.DrawLine(r.x + line, max(r.y, doc->scrolly), r.x + line,
+                                            min(r.y + r.height, doc->maxy));
         } else {
-            loop(line, r.height)
-                dc.DrawLine(max(r.x, doc->scrollx), r.y + line, min(r.x + r.width, doc->maxx),
-                            r.y + line);
+            loop(line, r.height) dc.DrawLine(max(r.x, doc->scrollx), r.y + line,
+                                             min(r.x + r.width, doc->maxx), r.y + line);
         }
     }
 
@@ -604,8 +615,8 @@ struct Grid {
             int te = static_cast<int>(sel.TextEdit());
             int knob = static_cast<int>(primary);
             dc.DrawRectangle(g.x - 1 - lw, g.y - 1 - lw, g.width + 2 + 2 * lw, 2 + lw - te);
-            dc.DrawRectangle(g.x - 1 - lw, g.y - 1 + g.height + te,
-                             g.width + 2 + 2 * lw - 5 * knob, 2 + lw - te);
+            dc.DrawRectangle(g.x - 1 - lw, g.y - 1 + g.height + te, g.width + 2 + 2 * lw - 5 * knob,
+                             2 + lw - te);
 
             dc.DrawRectangle(g.x - 1 - lw, g.y + 1 - te, 2 + lw - te, g.height - 2 + 2 * te);
             dc.DrawRectangle(g.x - 1 + g.width + te, g.y + 1 - te, 2 + lw - te,
@@ -619,6 +630,20 @@ struct Grid {
             if (sel.TextEdit()) {
                 DrawCursor(doc, dc, sel, true, sys->cursorcolor);
             } else if (primary) {
+                auto &v = doc->vim;
+                if (v.Selecting() && v.x >= sel.x && v.x < sel.x + sel.xs && v.y >= sel.y &&
+                    v.y < sel.y + sel.ys) {
+                    auto lead = GetRect(doc, Selection(sel.grid, v.x, v.y, 1, 1));
+                    auto color = wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT);
+                    doc->DrawShade(dc, g, wxColour(color.Red(), color.Green(), color.Blue(), 38));
+                    doc->DrawShade(dc, lead,
+                                   wxColour(color.Red(), color.Green(), color.Blue(), 95));
+                    if ((sel.xs > 1 || sel.ys > 1) && v.ax >= sel.x && v.ax < sel.x + sel.xs &&
+                        v.ay >= sel.y && v.ay < sel.y + sel.ys) {
+                        auto anchor = GetRect(doc, Selection(sel.grid, v.ax, v.ay, 1, 1));
+                        doc->DrawShade(dc, {anchor.x + 2, anchor.y + 2, 6, 6}, color, true);
+                    }
+                }
                 HintIMELocation(doc, g.x, g.y, g_deftextsize * 1.333, 0);
             }
         }
@@ -627,11 +652,13 @@ struct Grid {
     void DeleteCells(int dx, int dy, int nxs, int nys) {
         vector<unique_ptr<Cell>> ncells;
         ncells.reserve((xs + nxs) * (ys + nys));
-        foreachcell(c) if (x != dx && y != dy) { ncells.push_back(std::move(c)); }
+        foreachcell(c) if ((x < dx || x >= dx - nxs) && (y < dy || y >= dy - nys)) {
+            ncells.push_back(std::move(c));
+        }
         cells = std::move(ncells);
         xs += nxs;
         ys += nys;
-        if (dx >= 0) { colwidths.erase(colwidths.begin() + dx); }
+        if (dx >= 0) { colwidths.erase(colwidths.begin() + dx, colwidths.begin() + dx - nxs); }
         SetOrient();
     }
 
@@ -665,7 +692,7 @@ struct Grid {
             if (sel.ys == ys) {
                 return !DelSelf(doc, sel);
             } else {
-                loop(i, sel.ys) DeleteCells(-1, sel.y, 0, -1);
+                DeleteCells(-1, sel.y, 0, -sel.ys);
                 sel.ys = 0;
                 sel.xs = 1;
             }
@@ -673,7 +700,7 @@ struct Grid {
             if (sel.xs == xs) {
                 return !DelSelf(doc, sel);
             } else {
-                loop(i, sel.xs) DeleteCells(sel.x, -1, -1, 0);
+                DeleteCells(sel.x, -1, -sel.xs, 0);
                 sel.xs = 0;
                 sel.ys = 1;
             }
@@ -817,12 +844,12 @@ struct Grid {
         }
         xmlstr.Append(">\n");
 
-        Formatter(r, format, indent, xmlstr,
-                  wxString::Format(
-                      "<table style=\"border: %dpt solid #%06X; border-collapse: collapse; "
-                      "font-size: %dpt;\">\n",
-                      grid_border_width, SwapColor(bordercolor), font_size),
-                  wxString::Format("<ul style=\"font-size: %dpt;\">\n", font_size));
+        Formatter(
+            r, format, indent, xmlstr,
+            wxString::Format("<table style=\"border: %dpt solid #%06X; border-collapse: collapse; "
+                             "font-size: %dpt;\">\n",
+                             grid_border_width, SwapColor(bordercolor), font_size),
+            wxString::Format("<ul style=\"font-size: %dpt;\">\n", font_size));
         vector<bool> tinycols(sel.xs, flat), tinyrows(sel.ys, flat);
         if (flat) {
             foreachcellinsel(c, sel) {
@@ -863,9 +890,7 @@ struct Grid {
             }
         }
     }
-    void SetBorder(int width) {
-        user_grid_outer_spacing = width;
-    }
+    void SetBorder(int width) { user_grid_outer_spacing = width; }
 
     int MinRelsize(int rs) {
         foreachcell(c) {
@@ -965,9 +990,7 @@ struct Grid {
             int ty = y + sel.y;
             if (plain && c) { c->InheritStyle(p->C(tx, ty).get(), p.get()); }
             p->C(tx, ty) = std::move(c);
-            if (p->C(tx, ty)) {
-                p->C(tx, ty)->parent = p->cell;
-            }
+            if (p->C(tx, ty)) { p->C(tx, ty)->parent = p->cell; }
         }
         sel.grid = p;
         sel.xs += xs - 1;
@@ -1293,14 +1316,10 @@ struct Grid {
         vector<unique_ptr<Cell>> new_cells;
         new_cells.reserve(sel.ys * xs);
         for (int i : row_indices) {
-            loop(c, xs) {
-                new_cells.push_back(std::move(C(c, sel.y + i)));
-            }
+            loop(c, xs) { new_cells.push_back(std::move(C(c, sel.y + i))); }
         }
 
-        loop(i, sel.ys * xs) {
-            cells[sel.y * xs + i] = std::move(new_cells[i]);
-        }
+        loop(i, sel.ys * xs) { cells[sel.y * xs + i] = std::move(new_cells[i]); }
     }
 
     Cell *FindExact(const wxString &s) {
@@ -1371,9 +1390,7 @@ struct Grid {
         }
         ASSERT(detached_tag);
         if (xs * ys == 1) {
-            if (cell != basecell) {
-                cell->grid = nullptr;
-            }
+            if (cell != basecell) { cell->grid = nullptr; }
             if (tag == found) { detached_tag.release(); }
             return next;
         } else {
@@ -1381,8 +1398,8 @@ struct Grid {
             // along, so do that only if they are all empty, and otherwise leave an empty cell.
             auto empty = [&](int x, int y) {
                 auto &c = C(x, y);
-                return !c || (c->text.t.IsEmpty() && !c->text.image && !c->grid &&
-                              c->note.IsEmpty());
+                return !c ||
+                       (c->text.t.IsEmpty() && !c->text.image && !c->grid && c->note.IsEmpty());
             };
             auto rowempty = true;
             loop(x, xs) rowempty = rowempty && empty(x, found_y);
@@ -1440,9 +1457,7 @@ struct Grid {
     }
 
     void MergeTagAll(Cell *into) {
-        foreachcell(c) {
-            into->grid->MergeTagCell(std::move(c), into /*dummy*/);
-        }
+        foreachcell(c) { into->grid->MergeTagCell(std::move(c), into /*dummy*/); }
     }
 
     void SetGridTextLayout(int ds, bool vert, bool noset, const Selection &sel, bool recursive) {

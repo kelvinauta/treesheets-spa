@@ -43,16 +43,17 @@ struct TSCanvas : public wxScrolledCanvas {
         Bind(wxEVT_LEFT_UP, &TSCanvas::OnLeftUp, this);
         Bind(wxEVT_RIGHT_DOWN, &TSCanvas::OnRightDown, this);
         Bind(wxEVT_LEFT_DCLICK, &TSCanvas::OnLeftDoubleClick, this);
+        Bind(wxEVT_CHAR_HOOK, &TSCanvas::OnHook, this);
         Bind(wxEVT_CHAR, &TSCanvas::OnChar, this);
         Bind(wxEVT_KEY_DOWN, &TSCanvas::OnKeyDown, this);
-        #ifdef __WXMAC__
-            // The menu bar flashes its title for every shortcut it handles, which is distracting
-            // for keys like the arrows or ENTER. Leave only CMD+character shortcuts to it,
-            // OnKeyDown() runs the others.
-            Bind(wxEVT_ACCELERATOR_KEY, [](wxAcceleratorKeyEvent &ae) {
-                if (ae.CmdDown() && wxIsprint(ae.GetUnicodeKey())) { ae.UseAccelerator(); }
-            });
-        #endif
+#ifdef __WXMAC__
+        // The menu bar flashes its title for every shortcut it handles, which is distracting
+        // for keys like the arrows or ENTER. Leave only CMD+character shortcuts to it,
+        // OnKeyDown() runs the others.
+        Bind(wxEVT_ACCELERATOR_KEY, [](wxAcceleratorKeyEvent &ae) {
+            if (ae.CmdDown() && wxIsprint(ae.GetUnicodeKey())) { ae.UseAccelerator(); }
+        });
+#endif
         Bind(wxEVT_KEY_UP, &TSCanvas::OnKeyUp, this);
         Bind(wxEVT_KILL_FOCUS, &TSCanvas::OnKillFocus, this);
         Bind(wxEVT_CONTEXT_MENU, &TSCanvas::OnContextMenuClick, this);
@@ -62,6 +63,7 @@ struct TSCanvas : public wxScrolledCanvas {
                 doc->OnIdle();
                 if (frame != nullptr && frame->GetCurrentTab() == this) {
                     frame->UpdateFormulaBar(doc.get());
+                    frame->ShowMode(doc.get());
                 }
             }
             ie.Skip();
@@ -75,6 +77,42 @@ struct TSCanvas : public wxScrolledCanvas {
         // Layout already supplies our bounds. Avoid measuring text again after drawing it.
         dc.DisableAutomaticBoundingBoxUpdates();
         doc->Draw(dc);
+        if (!doc->vim.hints.empty()) {
+            dc.SetDeviceOrigin(0, 0);
+            bool compact = doc->vim.hints.back().keys.size() > 2;
+            dc.SetFont(wxFont(wxFontInfo(compact ? 7 : 9).Family(wxFONTFAMILY_TELETYPE).Bold()));
+            dc.SetPen(wxPen(wxColour(81, 58, 14)));
+            dc.SetBrush(wxBrush(wxColour(255, 224, 111)));
+            dc.SetTextForeground(wxColour(37, 27, 7));
+            dc.SetBackgroundMode(wxTRANSPARENT);
+            auto typed = doc->vim.pending.Mid(1);
+            auto glyph = dc.GetTextExtent("M");
+            auto size = GetClientSize();
+            wxRegion occupied;
+            loopvrev(i, doc->vim.hints) {
+                auto &hint = doc->vim.hints[i];
+                wxString label;
+                if (!hint.keys.StartsWith(typed, &label)) { continue; }
+                int pad = compact ? 1 : 2;
+                int w = glyph.x * label.size() + 2 * pad, h = glyph.y + 2;
+                auto &r = hint.rect;
+                int right = max(0, r.GetRight() - w), left = min(r.x + 1, size.x - w);
+                int middle = clamp(r.y + (r.height - h) / 2, 0, max(0, size.y - h));
+                wxRect badge(right, middle, w, h);
+                if (occupied.Contains(badge) != wxOutRegion) {
+                    for (int y : {middle, r.y, r.GetBottom() - h}) {
+                        badge.y = clamp(y, 0, max(0, size.y - h));
+                        badge.x = left;
+                        if (occupied.Contains(badge) == wxOutRegion) { break; }
+                        badge.x = right;
+                        if (occupied.Contains(badge) == wxOutRegion) { break; }
+                    }
+                }
+                occupied.Union(badge);
+                dc.DrawRoundedRectangle(badge, 2);
+                dc.DrawText(label, badge.x + pad, badge.y + 1);
+            }
+        }
         // Don't touch other widgets such as the status bar from here: on GTK their update
         // redraws them synchronously from within this draw handler and crashes in cairo.
     };
@@ -126,6 +164,7 @@ struct TSCanvas : public wxScrolledCanvas {
                 }
             }
         }
+        doc->vim.External();
         sys->frame->UpdateStatus(doc->selected, true);
     }
 
@@ -191,17 +230,18 @@ struct TSCanvas : public wxScrolledCanvas {
         doc->UpdateHover(dc, mx, my);
         auto before = doc->BeforeSelect();
         doc->SelectClick(right, recursive);
+        doc->vim.External();
         sys->frame->UpdateStatus(doc->selected, true);
         doc->RefreshSelect(before);
     }
 
     void OnLeftDown(wxMouseEvent &me) {
         AltWithMouse(me);
-        #ifndef __WXMSW__
+#ifndef __WXMSW__
         // seems to not want to give the canvas focus otherwise (thinks its already in focus
         // when its not?)
         if (frame->filter != nullptr) { frame->filter->SetFocus(); }
-        #endif
+#endif
         SetFocus();
         pressedoncanvas = true;
         if (me.ShiftDown()) {
@@ -231,6 +271,7 @@ struct TSCanvas : public wxScrolledCanvas {
             wxInfoDC dc(this);
             doc->UpdateHover(dc, me.GetX(), me.GetY());
             doc->SelectUp();
+            doc->vim.External();
             sys->frame->UpdateStatus(doc->selected, true);
             Refresh();
         }
@@ -242,37 +283,142 @@ struct TSCanvas : public wxScrolledCanvas {
         pressedoncanvas = true;
         SelectClick(me.GetX(), me.GetY(), true, 0);
         lastrmbwaswithctrl = me.CmdDown();
-        #ifndef __WXMSW__
+#ifndef __WXMSW__
         me.Skip();  // otherwise EVT_CONTEXT_MENU won't be triggered?
-        #endif
+#endif
     }
 
     void OnLeftDoubleClick(wxMouseEvent &me) {
         wxInfoDC dc(this);
         doc->UpdateHover(dc, me.GetX(), me.GetY());
         doc->DoubleClick(me.CmdDown(), me.ShiftDown());
+        doc->vim.External();
         sys->frame->UpdateStatus(doc->selected, true);
         Refresh();
     }
 
-    void OnKeyDown(wxKeyEvent &ke) {
-        #ifdef __WXGTK__
-            // Char events can't tell CTRL+TAB from CTRL+I (see Document::Key()), and letting GTK
-            // have it moves the focus away from the canvas.
-            if (ke.GetKeyCode() == WXK_TAB && ke.GetModifiers() & wxMOD_CONTROL) {
-                sys->frame->SetStatus(doc->Action(ke.ShiftDown() ? A_PREVFILE : A_NEXTFILE));
+    void ShowTrail() {
+        auto &vim = doc->vim;
+        auto msg = vim.message;
+        if (msg.empty() && (!vim.pending.empty() || vim.insertingreg)) { msg = vim.Hint(); }
+        if (msg.empty() && vim.Selecting() && !doc->selected.TextEdit()) {
+            msg << doc->selected.xs << " × " << doc->selected.ys << "    "
+                << _("o swap ends   Alt+hjkl move   Ctrl-Z undo   Esc finish");
+        }
+        if (msg.empty() && doc->selected.grid) {
+            auto *p = doc->selected.grid->cell;
+            for (; p && p->parent && msg.size() < 100; p = p->parent) {
+                if (!p->HasText()) { continue; }
+                if (!msg.empty()) { msg.Prepend(" / "); }
+                msg.Prepend(p->text.t.Left(48));
+            }
+        }
+        if (frame->GetStatusBar()->GetStatusText(0) != msg) { frame->SetStatusText(msg); }
+    }
+
+    bool choosing {false};
+
+    void EditKey(int k) {
+        auto &vim = doc->vim;
+        if (k == '\t' && (vim.insertingreg || vim.prefix == '"')) {
+            choosing = true;
+            {
+                VimPicker picker(frame, _("Registers"), {}, 0);
+                picker.Registers(vim);
+                k = picker.Choose();
+            }
+            SetFocus();
+            choosing = false;
+            if (k < 0 && !vim.prompt.empty()) {
+                vim.insertingreg = false;
+                return frame->ShowMode(doc.get());
+            }
+            if (k < 0) { k = 27; }
+        }
+        vim.Key(k);
+        if (std::exchange(doc->vim.quit, false)) {
+            doc->Action(wxID_CLOSE);
+            return;
+        }
+        if (frame->GetCurrentTab() == this) {
+            if (vim.prompt.empty()) { ShowTrail(); }
+            frame->ShowMode(doc.get());
+            frame->UpdateAmountStatus(doc->selected);
+            if (auto id = std::exchange(vim.picker, 0)) {
+                frame->Browse(id, std::exchange(vim.query, {}));
+            }
+        }
+    }
+
+    void OnHook(wxKeyEvent &ke) {
+        int k = ke.GetKeyCode();
+        if (!doc->vim.hints.empty() && (ke.ControlDown() || ke.AltDown())) { return EditKey(27); }
+        if ((ke.GetModifiers() == wxMOD_ALT || ke.GetModifiers() == (wxMOD_ALT | wxMOD_SHIFT)) &&
+            (k == 'H' || k == 'J' || k == 'K' || k == 'L') && !doc->vim.Typing() &&
+            doc->vim.prompt.empty()) {
+            return EditKey(-(ke.ShiftDown() ? k : k + 'a' - 'A'));
+        }
+        if (ke.GetModifiers() == wxMOD_CONTROL) {
+            if (k == '[') { return EditKey(27); }
+            if (!doc->vim.prompt.empty()) {
+                if (k == 'C') { return EditKey(27); }
+                if (k == 'V' || k == 'R') { return EditKey(k - '@'); }
+                if (k == 'P' || k == 'N') { return EditKey(k == 'P' ? Vim::Up : Vim::Down); }
+                if (k == 'B' || k == 'E') { return EditKey(k == 'B' ? Vim::Home : Vim::End); }
+                if (k == 'W' || k == 'U') { return EditKey(k - '@'); }
                 return;
             }
-        #endif
+            if (!doc->vim.Typing() && k == 'I') { return EditKey(Vim::Forward); }
+            if (doc->vim.Selecting() && !doc->selected.TextEdit() && k == 'Z') {
+                return EditKey(26);
+            }
+            if (k == 'U' || k == 'R' ||
+                (doc->vim.Typing() ? k == 'W' || k == 'C'
+                                   : k == 'D' || k == 'V' || k == 'O' || k == 'L' || k == 'B' ||
+                                         k == 'F' || k == 'A' || k == 'X')) {
+                return EditKey(k - '@');
+            }
+        } else if (ke.GetModifiers() == wxMOD_SHIFT && k == WXK_TAB) {
+            return EditKey(Vim::BackTab);
+        } else if (ke.GetModifiers() == wxMOD_SHIFT && k == WXK_RETURN) {
+            return EditKey(Vim::Child);
+        } else if (!ke.HasAnyModifiers()) {
+            switch (k) {
+                case WXK_ESCAPE: return EditKey(27);
+                case WXK_NUMPAD_ENTER:
+                case WXK_RETURN: return EditKey('\r');
+                case WXK_TAB: return EditKey('\t');
+                case WXK_BACK: return EditKey(8);
+                case WXK_DELETE: return EditKey(127);
+                case WXK_LEFT: return EditKey(Vim::Left);
+                case WXK_RIGHT: return EditKey(Vim::Right);
+                case WXK_UP: return EditKey(Vim::Up);
+                case WXK_DOWN: return EditKey(Vim::Down);
+                case WXK_HOME: return EditKey(Vim::Home);
+                case WXK_END: return EditKey(Vim::End);
+            }
+        }
+        ke.Skip();
+    }
+
+    void OnKeyDown(wxKeyEvent &ke) {
+#ifdef __WXGTK__
+        // Char events can't tell CTRL+TAB from CTRL+I (see Document::Key()), and letting GTK
+        // have it moves the focus away from the canvas.
+        if (ke.GetKeyCode() == WXK_TAB && ke.GetModifiers() & wxMOD_CONTROL) {
+            sys->frame->SetStatus(doc->Action(ke.ShiftDown() ? A_PREVFILE : A_NEXTFILE));
+            return;
+        }
+#endif
         // Ctrl over a link shows that a click follows it.
         if (ke.GetKeyCode() == WXK_CONTROL) { doc->HoverUnderPointer(false); }
-        #ifdef __WXMAC__
-            if (wxAcceleratorEntry entry; FindAcceleratorForKey(ke, entry, nullptr)) {
-                wxCommandEvent ce(wxEVT_MENU, entry.GetCommand());
-                frame->GetEventHandler()->ProcessEvent(ce);
-                return;
-            }
-        #endif
+#ifdef __WXMAC__
+        if (wxAcceleratorEntry entry; FindAcceleratorForKey(ke, entry, nullptr)) {
+            wxCommandEvent ce(wxEVT_MENU, entry.GetCommand());
+            frame->GetEventHandler()->ProcessEvent(ce);
+            return;
+        }
+#endif
         ke.Skip();
     }
     // Text size / column width changes made with Shift/Alt+wheel skip relayouting until the
@@ -287,38 +433,51 @@ struct TSCanvas : public wxScrolledCanvas {
         if (doc) {
             doc->FlushPendingLayout();
             doc->EndFoldPeek();
+            if (!choosing && !doc->vim.prompt.empty()) { doc->vim.Prompt(27); }
+            if (!choosing && !doc->vim.pending.empty()) {
+                doc->vim.Reset();
+                doc->vim.sequence.clear();
+            }
         }
         fe.Skip();
     }
     void OnChar(wxKeyEvent &ce) {
-        #ifndef __WXMAC__
-            // Without this check, Alt+[Alphanumericals], Alt+Shift+[Alphanumericals] and
-            // Alt+[Shift]+cursor (scrolling) don't work. The 128 makes sure unicode entry on e.g.
-            // Polish keyboards still works. (on Linux in particular).
-            if ((ce.GetModifiers() == wxMOD_ALT || ce.GetModifiers() == (wxMOD_ALT | wxMOD_SHIFT)) &&
-                (ce.GetUnicodeKey() < 128)) {
-                ce.Skip();
-                return;
-            }
-        #endif
+#ifndef __WXMAC__
+        // Without this check, Alt+[Alphanumericals], Alt+Shift+[Alphanumericals] and
+        // Alt+[Shift]+cursor (scrolling) don't work. The 128 makes sure unicode entry on e.g.
+        // Polish keyboards still works. (on Linux in particular).
+        if ((ce.GetModifiers() == wxMOD_ALT || ce.GetModifiers() == (wxMOD_ALT | wxMOD_SHIFT)) &&
+            (ce.GetUnicodeKey() < 128)) {
+            ce.Skip();
+            return;
+        }
+#endif
 
+        if (ce.GetUnicodeKey() >= ' ' && (!ce.CmdDown() || ce.AltDown())) {
+            return EditKey(ce.GetUnicodeKey());
+        }
         bool unprocessed = false;
         sys->frame->SetStatus(doc->Key(ce.GetUnicodeKey(), ce.GetKeyCode(), ce.AltDown(),
                                        ce.CmdDown(), ce.ShiftDown(), unprocessed));
         // Typing moves or collapses the text selection.
         sys->frame->UpdateAmountStatus(doc->selected);
-        if (unprocessed) { ce.Skip(); }
+        if (unprocessed) {
+            ce.Skip();
+        } else {
+            doc->vim.External();
+        }
     }
 
     // Keeps releasing Alt after using it with the mouse from opening the menu bar, see
     // TSFrame::altwithmouse.
     void AltWithMouse(const wxMouseEvent &me) {
-        #ifdef __WXMSW__
-            if (me.AltDown()) { frame->altwithmouse = true; }
-        #endif
+#ifdef __WXMSW__
+        if (me.AltDown()) { frame->altwithmouse = true; }
+#endif
     }
 
     void OnMouseWheel(wxMouseEvent &me) {
+        if (!doc->vim.hints.empty()) { EditKey(27); }
         AltWithMouse(me);
         bool ctrl = me.CmdDown();
         bool fontsize = ctrl && me.ShiftDown() && me.AltDown();
@@ -335,8 +494,8 @@ struct TSCanvas : public wxScrolledCanvas {
             bool deferlayout = me.AltDown() || me.ShiftDown();
             // CTRL+ALT+wheel and CTRL+SHIFT+wheel leave sub-grids alone, like CTRL+ALT+PGUP/PGDN
             // and CTRL+SHIFT+PGUP/PGDN.
-            sys->frame->SetStatus(doc->Wheel(steps, me.AltDown(), ctrl, me.ShiftDown(),
-                                             !me.CmdDown(), deferlayout));
+            sys->frame->SetStatus(
+                doc->Wheel(steps, me.AltDown(), ctrl, me.ShiftDown(), !me.CmdDown(), deferlayout));
         } else if (me.GetWheelAxis() != 0U) {
             CursorScroll(me.GetWheelRotation() * g_scrollratewheel, 0);
         } else {
@@ -372,6 +531,7 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnSize(wxSizeEvent &se) {
+        if (!doc->vim.hints.empty()) { doc->vim.Reset(); }
         doc->ResetAnchor();
         doc->UpdateLayout();
         Refresh();
@@ -389,6 +549,7 @@ struct TSCanvas : public wxScrolledCanvas {
 
     // The cells move under a pointer that stays put, so hover what's under it now.
     void CursorScroll(int dx, int dy) {
+        if (!doc->vim.hints.empty()) { EditKey(27); }
         doc->ScrollBy(dx, dy);
         doc->HoverUnderPointer();
     }

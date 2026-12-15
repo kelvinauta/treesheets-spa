@@ -67,9 +67,9 @@ enum {
     A_IMAGE,
     A_EXPIMAGE,
     A_EXPSVG,
-    #ifdef ENABLE_WXPDFDOC
-        A_EXPPDF,
-    #endif
+#ifdef ENABLE_WXPDFDOC
+    A_EXPPDF,
+#endif
     A_EXPXML,
     A_EXPHTMLT,
     A_EXPHTMLTI,
@@ -116,9 +116,9 @@ enum {
     A_IMPTXTT,
     A_TUTORIALWEBPAGE,
     A_CHECKUPDATES,
-    #ifdef ENABLE_LOBSTER
-        A_SCRIPTREFERENCE,
-    #endif
+#ifdef ENABLE_LOBSTER
+    A_SCRIPTREFERENCE,
+#endif
     A_MARKVARD,
     A_MARKVARU,
     A_SHOWSBAR,
@@ -298,13 +298,13 @@ enum {
     A_DEFAULTIMAGE_JPEG,
     A_DRAGANDDROP,
     A_DEFAULTMAXCOLWIDTH,
-    #ifdef ENABLE_LOBSTER
-        A_RUNSCRIPT,
-        A_RUNSCRIPTCODE,
-        A_ADDSCRIPT,
-        A_DETSCRIPT,
-        A_AGENTSERVER,
-    #endif
+#ifdef ENABLE_LOBSTER
+    A_RUNSCRIPT,
+    A_RUNSCRIPTCODE,
+    A_ADDSCRIPT,
+    A_DETSCRIPT,
+    A_AGENTSERVER,
+#endif
     A_SET_FIXED_FONT,
     A_EDITNOTE,
     A_ALIGNAUTO,
@@ -320,11 +320,16 @@ enum {
     A_ADDTEMPLATE,
     A_ADDCURTEMPLATE,
     A_DETTEMPLATE,
-    A_NOP,
+    A_ACTIONS,
+    A_KEYS,
+    A_REGISTERS,
+    A_CELLS,
+    A_TAGS,
+    A_TABS,
     A_TAGSET = 1000,  // and all values from here on
-    #ifdef ENABLE_LOBSTER
-        A_SCRIPT = 2000,  // and all values from here on
-    #endif
+#ifdef ENABLE_LOBSTER
+    A_SCRIPT = 2000,  // and all values from here on
+#endif
     A_TEMPLATE = 3000,  // and all values from here on
     A_MAXACTION = 4000
 };
@@ -362,8 +367,8 @@ struct EmbeddedFile {
     size_t size;
 };
 
-#include "embedded_images.h"
 #include "embedded_examples.h"
+#include "embedded_images.h"
 #include "embedded_translations.h"
 #ifdef TREESHEETS_EMBED_WXTRANSLATIONS
     #include "embedded_wxtranslations.h"
@@ -373,14 +378,14 @@ struct EmbeddedFile {
     #include "embedded_lobster.h"
     #include "script_interface.h"
 
-    using namespace script;
+using namespace script;
 
 #endif
 
 struct treesheets {
-    #ifdef ENABLE_LOBSTER
-        struct TreeSheetsScriptImpl;
-    #endif
+#ifdef ENABLE_LOBSTER
+    struct TreeSheetsScriptImpl;
+#endif
 
     struct Image;
     struct Text;
@@ -397,32 +402,34 @@ struct treesheets {
 
     static inline unique_ptr<System> sys = nullptr;
 
-    #ifdef ENABLE_LOBSTER
-        #include "treesheets_impl.h"
-    #endif
+#ifdef ENABLE_LOBSTER
+    #include "treesheets_impl.h"
+#endif
 
-    #include "image.h"
-    #include "text.h"
-    #include "cell.h"
-    #include "grid.h"
-    #include "selection.h"
-    #include "encryption.h"
-    #include "document.h"
-    #include "evaluator.h"
+#include "image.h"
+#include "text.h"
+#include "cell.h"
+#include "grid.h"
+#include "selection.h"
+#include "encryption.h"
+#include "vim.h"
+#include "document.h"
+#include "evaluator.h"
 
-    #include "system.h"
+#include "system.h"
 
-    #include "wxtools.h"
-    #include "tscanvas.h"
-    #include "tsframe.h"
-    #ifdef TS_AGENT_SERVER
-        #include "agent_server.h"
-    #endif
-    #include "tsapp.h"
+#include "wxtools.h"
+#include "vimpicker.h"
+#include "tscanvas.h"
+#include "tsframe.h"
+#ifdef TS_AGENT_SERVER
+    #include "agent_server.h"
+#endif
+#include "tsapp.h"
 };
 
 #ifdef ENABLE_LOBSTER
-    treesheets::TreeSheetsScriptImpl treesheets::tssi;
+treesheets::TreeSheetsScriptImpl treesheets::tssi;
 #endif
 
 wxIMPLEMENT_APP(treesheets::TSApp);

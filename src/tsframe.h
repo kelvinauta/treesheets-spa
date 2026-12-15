@@ -3,24 +3,24 @@
 // text editing keys lets the control handle them natively instead of emulating them in OnMenu.
 struct TSTextCtrl : wxTextCtrl {
     using wxTextCtrl::wxTextCtrl;
-    #ifdef __WXMSW__
-        bool MSWShouldPreProcessMessage(WXMSG *msg) override {
-            if (msg->message == WM_KEYDOWN) {
-                switch (msg->wParam) {
-                    case VK_LEFT:
-                    case VK_RIGHT:
-                    case VK_HOME:
-                    case VK_END:
-                    case VK_BACK:
-                    case VK_DELETE: return false;
-                    case 'A':
-                        if (wxGetKeyState(WXK_CONTROL)) return false;
-                        break;
-                }
+#ifdef __WXMSW__
+    bool MSWShouldPreProcessMessage(WXMSG *msg) override {
+        if (msg->message == WM_KEYDOWN) {
+            switch (msg->wParam) {
+                case VK_LEFT:
+                case VK_RIGHT:
+                case VK_HOME:
+                case VK_END:
+                case VK_BACK:
+                case VK_DELETE: return false;
+                case 'A':
+                    if (wxGetKeyState(WXK_CONTROL)) return false;
+                    break;
             }
-            return wxTextCtrl::MSWShouldPreProcessMessage(msg);
         }
-    #endif
+        return wxTextCtrl::MSWShouldPreProcessMessage(msg);
+    }
+#endif
 };
 
 // Suggests functions and names while typing into the formula bar. On Windows, GetCompletions()
@@ -42,32 +42,32 @@ struct FormulaCompleter : wxTextCompleterSimple {
 
 struct TSFrame : wxFrame {
     TSApp *app;
-    #ifdef __WXMSW__
-        // Whether Alt was used with the mouse since it was pressed, e.g. Alt+mousewheel to
-        // change the width of a column (see TSCanvas::AltWithMouse()). Windows opens the menu
-        // bar when Alt is released without another key in between, mouse buttons and the
-        // mousewheel don't count, and then the menu bar takes the mousewheel (issue #268).
-        bool altwithmouse {false};
+#ifdef __WXMSW__
+    // Whether Alt was used with the mouse since it was pressed, e.g. Alt+mousewheel to
+    // change the width of a column (see TSCanvas::AltWithMouse()). Windows opens the menu
+    // bar when Alt is released without another key in between, mouse buttons and the
+    // mousewheel don't count, and then the menu bar takes the mousewheel (issue #268).
+    bool altwithmouse {false};
 
-        WXLRESULT MSWWindowProc(WXUINT message, WXWPARAM wparam, WXLPARAM lparam) override {
-            // Opening the menu bar by releasing Alt: lparam is 0 when it's from the keyboard.
-            if (message == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_KEYMENU && lparam == 0 &&
-                altwithmouse) {
-                altwithmouse = false;
-                return 0;
-            }
-            return wxFrame::MSWWindowProc(message, wparam, lparam);
+    WXLRESULT MSWWindowProc(WXUINT message, WXWPARAM wparam, WXLPARAM lparam) override {
+        // Opening the menu bar by releasing Alt: lparam is 0 when it's from the keyboard.
+        if (message == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_KEYMENU && lparam == 0 &&
+            altwithmouse) {
+            altwithmouse = false;
+            return 0;
         }
-    #endif
+        return wxFrame::MSWWindowProc(message, wparam, lparam);
+    }
+#endif
     wxIcon icon;
     wxTaskBarIcon taskbaricon;
     wxMenu *editmenupopup;
     wxMenu *templatemenu {nullptr};
-    #ifdef ENABLE_LOBSTER
-        wxMenu *scriptmenu {nullptr};
-        wxString scriptcode;  // The last code of Script > Run Code, and the file it is from.
-        wxString scriptfile;
-    #endif
+#ifdef ENABLE_LOBSTER
+    wxMenu *scriptmenu {nullptr};
+    wxString scriptcode;  // The last code of Script > Run Code, and the file it is from.
+    wxString scriptfile;
+#endif
     wxFileHistory filehistory;
     wxFileSystemWatcher *watcher {nullptr};
     wxAuiNotebook *notebook {nullptr};
@@ -79,18 +79,19 @@ struct TSFrame : wxFrame {
     bool fromclosebox {true};
     bool globalkeyregistered {false};
     bool watcherwaitingforuser {false};
+    bool prompting {false}, hinting {false};
     TSTextCtrl *filter {nullptr};
     TSTextCtrl *replaces {nullptr};
     TSTextCtrl *formulabar {nullptr};
     FormulaCompleter *formulacompleter {nullptr};  // owned by formulabar
     static constexpr auto releasesurl = L"https://github.com/aardappel/treesheets/releases";
-    #if wxUSE_WEBREQUEST
-        wxWebRequest updaterequest;  // see CheckForUpdates()
-    #endif
-    #ifdef __WXMAC__
-        bool formulabarskip {false};  // the text changes by deleting or moving in the list
-        bool formulabarcompleting {false};
-    #endif
+#if wxUSE_WEBREQUEST
+    wxWebRequest updaterequest;  // see CheckForUpdates()
+#endif
+#ifdef __WXMAC__
+    bool formulabarskip {false};  // the text changes by deleting or moving in the list
+    bool formulabarcompleting {false};
+#endif
     ColorDropdown *cellcolordropdown {nullptr};
     ColorDropdown *textcolordropdown {nullptr};
     ColorDropdown *bordercolordropdown {nullptr};
@@ -112,13 +113,13 @@ struct TSFrame : wxFrame {
 
         class MyLog : public wxLog {
             void DoLogText(const wxString &message) override {
-                #ifdef WIN32
+#ifdef WIN32
                 OutputDebugString(message.c_str());
                 OutputDebugString(L"\n");
-                #else
+#else
                 fputws(message.c_str(), stderr);
                 fputws(L"\n", stderr);
-                #endif
+#endif
             }
         };
 
@@ -144,48 +145,54 @@ struct TSFrame : wxFrame {
 
         UpdateTaskBarIconEvents();
 
-        #ifdef __WXMAC__
-            #define CTRLORALT "CTRL"
-        #else
-            #define CTRLORALT "ALT"
-        #endif
+#ifdef __WXMAC__
+    #define CTRLORALT "CTRL"
+#else
+    #define CTRLORALT "ALT"
+#endif
 
-        #ifdef __WXMAC__
-            #define ALTORCTRL "ALT"
-        #else
-            #define ALTORCTRL "CTRL"
-        #endif
+#ifdef __WXMAC__
+    #define ALTORCTRL "ALT"
+#else
+    #define ALTORCTRL "CTRL"
+#endif
 
         auto *expmenu = new wxMenu();
         MyAppend(expmenu, A_EXPXML, _("&XML..."),
-                 _("Export the current view as XML (which can also be reimported without losing structure)"));
+                 _("Export the current view as XML (which can also be reimported without losing "
+                   "structure)"));
         expmenu->AppendSeparator();
         MyAppend(expmenu, A_EXPHTMLT, _("&HTML (Tables+Styling)..."),
-                 _("Export the current view as HTML using nested tables, that will look somewhat like the TreeSheet"));
+                 _("Export the current view as HTML using nested tables, that will look somewhat "
+                   "like the TreeSheet"));
         MyAppend(expmenu, A_EXPHTMLTE, _("&HTML (Tables+Styling+Images)..."),
                  _("Export the curent view as HTML using nested tables and exported images"));
         MyAppend(expmenu, A_EXPHTMLB, _("HTML (&Bullet points)..."),
                  _("Export the current view as HTML as nested bullet points."));
         MyAppend(expmenu, A_EXPHTMLO, _("HTML (&Outline)..."),
-                 _("Export the current view as HTML as nested headers, suitable for importing into Word's outline mode"));
+                 _("Export the current view as HTML as nested headers, suitable for importing into "
+                   "Word's outline mode"));
         expmenu->AppendSeparator();
         MyAppend(
             expmenu, A_EXPTEXT, _("Indented &Text..."),
-            _("Export the current view as tree structured text, using spaces for each indentation level. Suitable for importing into mindmanagers and general text programs"));
+            _("Export the current view as tree structured text, using spaces for each indentation "
+              "level. Suitable for importing into mindmanagers and general text programs"));
         MyAppend(
             expmenu, A_EXPCSV, _("&Comma delimited text (CSV, flat)..."),
-            _("Export the grid of the current view as CSV, skipping sub-grids. Good for spreadsheets and databases (use the Flatten operation first to include sub-grids)"));
-        MyAppend(
-            expmenu, A_EXPTSV, _("Tab &delimited text (TSV, flat)..."),
-            _("Export the grid of the current view as tab separated text, skipping sub-grids. Good for spreadsheets (use the Flatten operation first to include sub-grids)"));
+            _("Export the grid of the current view as CSV, skipping sub-grids. Good for "
+              "spreadsheets and databases (use the Flatten operation first to include sub-grids)"));
+        MyAppend(expmenu, A_EXPTSV, _("Tab &delimited text (TSV, flat)..."),
+                 _("Export the grid of the current view as tab separated text, skipping sub-grids. "
+                   "Good for spreadsheets (use the Flatten operation first to include sub-grids)"));
         expmenu->AppendSeparator();
         MyAppend(expmenu, A_EXPIMAGE, _("&Image..."),
-                 _("Export the current view as an image. Useful for faithful renderings of the TreeSheet, and programs that don't accept any of the above options"));
+                 _("Export the current view as an image. Useful for faithful renderings of the "
+                   "TreeSheet, and programs that don't accept any of the above options"));
         MyAppend(expmenu, A_EXPSVG, _("&Vector graphics..."),
-                _("Export the current view to a SVG vector file."));
-        #ifdef ENABLE_WXPDFDOC
-            MyAppend(expmenu, A_EXPPDF, _("&PDF..."), _("Export the current view to a PDF file."));
-        #endif
+                 _("Export the current view to a SVG vector file."));
+#ifdef ENABLE_WXPDFDOC
+        MyAppend(expmenu, A_EXPPDF, _("&PDF..."), _("Export the current view to a PDF file."));
+#endif
 
         auto *impmenu = new wxMenu();
         MyAppend(impmenu, A_IMPXML, _("XML..."));
@@ -224,9 +231,9 @@ struct TSFrame : wxFrame {
         MyAppend(filemenu, A_SETPASSWORD, _("Set Pass&word..."),
                  _("Encrypt the current document with a password when saving it"));
         filemenu->AppendSubMenu(autoexportmenu, _("Autoexport to HTML"));
-        #ifdef ENABLE_WXPDFDOC
-            filemenu->AppendCheckItem(A_AUTOEXPORT_PDF, _("Autoexport to PDF"));
-        #endif
+#ifdef ENABLE_WXPDFDOC
+        filemenu->AppendCheckItem(A_AUTOEXPORT_PDF, _("Autoexport to PDF"));
+#endif
         filemenu->AppendSeparator();
         MyAppend(filemenu, A_PAGESETUP, _("Page Setup..."));
         MyAppend(filemenu, A_PRINTSCALE, _("Set Print Scale..."));
@@ -267,77 +274,59 @@ struct TSFrame : wxFrame {
             // ALT+UP/DOWN scroll.
             sizemenu->FindItem(A_INCWIDTH)->AddExtraAccel({wxACCEL_ALT | wxACCEL_SHIFT, WXK_UP});
             sizemenu->FindItem(A_DECWIDTH)->AddExtraAccel({wxACCEL_ALT | wxACCEL_SHIFT, WXK_DOWN});
-            // Mac keyboards mostly lack Page Up/Down. Elsewhere, CTRL+ALT+UP/DOWN often switch
-            // workspaces.
-            #ifdef __WXMAC__
-                int nhaccel = wxACCEL_CTRL | wxACCEL_ALT;
-            #else
-                int nhaccel = wxACCEL_CTRL | wxACCEL_ALT | wxACCEL_SHIFT;
-            #endif
+// Mac keyboards mostly lack Page Up/Down. Elsewhere, CTRL+ALT+UP/DOWN often switch
+// workspaces.
+#ifdef __WXMAC__
+            int nhaccel = wxACCEL_CTRL | wxACCEL_ALT;
+#else
+            int nhaccel = wxACCEL_CTRL | wxACCEL_ALT | wxACCEL_SHIFT;
+#endif
             sizemenu->FindItem(A_INCWIDTHNH)->AddExtraAccel({nhaccel, WXK_UP});
             sizemenu->FindItem(A_DECWIDTHNH)->AddExtraAccel({nhaccel, WXK_DOWN});
-            MyAppend(sizemenu, A_RESETWIDTH, _("Reset column widths") + "\tCTRL+R",
+            MyAppend(sizemenu, A_RESETWIDTH, _("Reset column widths"),
                      _("Reset the column widths in the selection to the default column width"));
 
             auto *bordmenu = new wxMenu();
-            MyAppend(bordmenu, A_BORD0, _("Border &0") + "\tCTRL+SHIFT+9", "",
-                     wxITEM_CHECK);
-            MyAppend(bordmenu, A_BORD1, _("Border &1") + "\tCTRL+SHIFT+1", "",
-                     wxITEM_CHECK);
-            MyAppend(bordmenu, A_BORD2, _("Border &2") + "\tCTRL+SHIFT+2", "",
-                     wxITEM_CHECK);
-            MyAppend(bordmenu, A_BORD3, _("Border &3") + "\tCTRL+SHIFT+3", "",
-                     wxITEM_CHECK);
-            MyAppend(bordmenu, A_BORD4, _("Border &4") + "\tCTRL+SHIFT+4", "",
-                     wxITEM_CHECK);
-            MyAppend(bordmenu, A_BORD5, _("Border &5") + "\tCTRL+SHIFT+5", "",
-                     wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD0, _("Border &0") + "\tCTRL+SHIFT+9", "", wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD1, _("Border &1") + "\tCTRL+SHIFT+1", "", wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD2, _("Border &2") + "\tCTRL+SHIFT+2", "", wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD3, _("Border &3") + "\tCTRL+SHIFT+3", "", wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD4, _("Border &4") + "\tCTRL+SHIFT+4", "", wxITEM_CHECK);
+            MyAppend(bordmenu, A_BORD5, _("Border &5") + "\tCTRL+SHIFT+5", "", wxITEM_CHECK);
 
             auto *selmenu = new wxMenu();
-            MyAppend(selmenu, A_NEXT,
-                #ifdef __WXGTK__
-                    _("Move to next cell (TAB)")
-                #else
-                     _("Move to next cell") + "\tTAB"
-                #endif
-            );
-            MyAppend(selmenu, A_PREV,
-                #ifdef __WXGTK__
-                    _("Move to previous cell (SHIFT+TAB)")
-                #else
-                     _("Move to previous cell") + "\tSHIFT+TAB"
-                #endif
-            );
+            MyAppend(selmenu, A_NEXT, _("Move to next cell"));
+            MyAppend(selmenu, A_PREV, _("Move to previous cell"));
             selmenu->AppendSeparator();
             MyAppend(selmenu, wxID_SELECTALL, _("Select &all in current grid/cell") + "\tCTRL+A");
             selmenu->AppendSeparator();
             MyAppend(selmenu, A_LEFT,
-                #ifdef __WXGTK__
-                    _("Move Selection Left (LEFT)")
-                #else
+#ifdef __WXGTK__
+                     _("Move Selection Left (LEFT)")
+#else
                      _("Move Selection Left") + "\tLEFT"
-                #endif
+#endif
             );
             MyAppend(selmenu, A_RIGHT,
-                #ifdef __WXGTK__
-                    _("Move Selection Right (RIGHT)")
-                #else
+#ifdef __WXGTK__
+                     _("Move Selection Right (RIGHT)")
+#else
                      _("Move Selection Right") + "\tRIGHT"
-                #endif
+#endif
             );
             MyAppend(selmenu, A_UP,
-                #ifdef __WXGTK__
-                    _("Move Selection Up (UP)")
-                #else
+#ifdef __WXGTK__
+                     _("Move Selection Up (UP)")
+#else
                      _("Move Selection Up") + "\tUP"
-                #endif
+#endif
             );
             MyAppend(selmenu, A_DOWN,
-                #ifdef __WXGTK__
-                    _("Move Selection Down (DOWN)")
-                #else
+#ifdef __WXGTK__
+                     _("Move Selection Down (DOWN)")
+#else
                      _("Move Selection Down") + "\tDOWN"
-                #endif
+#endif
             );
             selmenu->AppendSeparator();
             MyAppend(selmenu, A_MLEFT, _("Move Cells Left") + "\tCTRL+LEFT");
@@ -358,7 +347,7 @@ struct TSFrame : wxFrame {
             MyAppend(selmenu, A_SCUP, _("Extend Selection Columns Up") + "\tCTRL+SHIFT+UP");
             MyAppend(selmenu, A_SCDOWN, _("Extend Selection Columns Down") + "\tCTRL+SHIFT+DOWN");
             selmenu->AppendSeparator();
-            MyAppend(selmenu, A_CANCELEDIT, _("Select &Parent") + "\tESC");
+            MyAppend(selmenu, A_CANCELEDIT, _("Select &Parent"));
             MyAppend(selmenu, A_ENTERGRID, _("Select First &Child") + "\tSHIFT+ENTER");
             selmenu->AppendSeparator();
             MyAppend(selmenu, A_LINK, _("Go To &Matching Cell (Text)") + "\tF6");
@@ -395,17 +384,16 @@ struct TSFrame : wxFrame {
                      _("...and progress to the next cell on the right") + "\t" CTRLORALT "+ENTER");
             MyAppend(temenu, A_SPLITCELL, _("Split cell at the cursor") + "\tALT+SHIFT+ENTER",
                      _("Splits the text into two cells side by side in a subgrid"));
-            MyAppend(temenu, A_CANCELEDIT, _("Cancel text edits") + "\tESC");
+            MyAppend(temenu, A_CANCELEDIT, _("Cancel text edits"));
 
             auto *stmenu = new wxMenu();
             MyAppend(stmenu, wxID_BOLD, _("Toggle cell &BOLD") + "\tCTRL+B", "", wxITEM_CHECK);
             MyAppend(stmenu, wxID_ITALIC, _("Toggle cell &ITALIC") + "\tCTRL+I", "", wxITEM_CHECK);
-            MyAppend(stmenu, A_TT, _("Toggle cell &typewriter") + "\tCTRL+ALT+T", "",
-                     wxITEM_CHECK);
+            MyAppend(stmenu, A_TT, _("Toggle cell &typewriter") + "\tCTRL+ALT+T", "", wxITEM_CHECK);
             MyAppend(stmenu, wxID_UNDERLINE, _("Toggle cell &underlined") + "\tCTRL+U", "",
                      wxITEM_CHECK);
-            MyAppend(stmenu, wxID_STRIKETHROUGH, _("Toggle cell &strikethrough") + "\tCTRL+T",
-                     "", wxITEM_CHECK);
+            MyAppend(stmenu, wxID_STRIKETHROUGH, _("Toggle cell &strikethrough") + "\tCTRL+T", "",
+                     wxITEM_CHECK);
             MyAppend(stmenu, A_TOGGLECHECK, _("Toggle todo chec&kbox") + "\tCTRL+SHIFT+X",
                      _("Starts the cell text with a checkbox, ticks it, or removes it (a click "
                        "on it ticks or unticks it)"));
@@ -450,29 +438,34 @@ struct TSFrame : wxFrame {
             auto *tagmenu = new wxMenu();
             MyAppend(tagmenu, A_TAGADD, _("&Add Cell Text as Tag"));
             MyAppend(tagmenu, A_TAGREMOVE, _("&Remove Cell Text from Tags"));
-            MyAppend(tagmenu, A_NOP, _("&Set Cell Text to tag (use CTRL+RMB)"),
-                     _("Hold CTRL while pressing right mouse button to quickly set a tag for the current cell using a popup menu"));
+            MyAppend(tagmenu, A_TAGS, _("Set cell text to tag..."));
 
             auto *orgmenu = new wxMenu();
             MyAppend(orgmenu, A_TRANSPOSE, _("&Transpose") + "\tCTRL+SHIFT+T",
                      _("changes the orientation of a grid"));
             MyAppend(orgmenu, A_SORT, _("Sort &Ascending"),
-                     _("Make a 1xN selection to indicate which column to sort on, and which rows to affect"));
+                     _("Make a 1xN selection to indicate which column to sort on, and which rows "
+                       "to affect"));
             MyAppend(orgmenu, A_SORTD, _("Sort &Descending"),
-                     _("Make a 1xN selection to indicate which column to sort on, and which rows to affect"));
+                     _("Make a 1xN selection to indicate which column to sort on, and which rows "
+                       "to affect"));
             MyAppend(orgmenu, A_HSWAP, _("Hierarchy &Swap") + "\tF8",
                      _("Swap all cells with this text at this level (or above) with the parent"));
             MyAppend(orgmenu, A_HIFY, _("&Hierarchify"),
-                     _("Convert an NxN grid with repeating elements per column into an 1xN grid with hierarchy, useful to convert data from spreadsheets"));
+                     _("Convert an NxN grid with repeating elements per column into an 1xN grid "
+                       "with hierarchy, useful to convert data from spreadsheets"));
             MyAppend(orgmenu, A_FLATTEN, _("&Flatten"),
-                     _("Takes a hierarchy (nested 1xN or Nx1 grids) and converts it into a flat NxN grid, useful for export to spreadsheets"));
+                     _("Takes a hierarchy (nested 1xN or Nx1 grids) and converts it into a flat "
+                       "NxN grid, useful for export to spreadsheets"));
 
             auto *imgmenu = new wxMenu();
             MyAppend(imgmenu, A_IMAGE, _("&Add..."), _("Add an image to the selected cell"));
             MyAppend(imgmenu, A_IMAGESVA, _("&Save as..."),
-                     _("Save image(s) from selected cell(s) to disk. Multiple images will be saved with a counter appended to each file name."));
-            MyAppend(imgmenu, A_IMAGECOPY, _("&Copy to clipboard"),
-                     _("Copy the image of the selected cell to the clipboard, at its original size"));
+                     _("Save image(s) from selected cell(s) to disk. Multiple images will be saved "
+                       "with a counter appended to each file name."));
+            MyAppend(
+                imgmenu, A_IMAGECOPY, _("&Copy to clipboard"),
+                _("Copy the image of the selected cell to the clipboard, at its original size"));
             imgmenu->AppendSeparator();
             MyAppend(
                 imgmenu, A_IMAGESCP, _("Scale (re-sa&mple pixels, by %)"),
@@ -481,9 +474,11 @@ struct TSFrame : wxFrame {
                 imgmenu, A_IMAGESCW, _("Scale (re-sample pixels, by &width)"),
                 _("Change the image(s) size if it is too big, by reducing the amount of pixels"));
             MyAppend(imgmenu, A_IMAGESCF, _("Scale (&display only)"),
-                     _("Change the image(s) size if it is too big or too small, by changing the size shown on screen. Applies to all uses of this image."));
+                     _("Change the image(s) size if it is too big or too small, by changing the "
+                       "size shown on screen. Applies to all uses of this image."));
             MyAppend(imgmenu, A_IMAGESCN, _("&Reset Scale (display only)"),
-                     _("Change the image(s) scale to match DPI of the current display. Applies to all uses of this image."));
+                     _("Change the image(s) scale to match DPI of the current display. Applies to "
+                       "all uses of this image."));
             imgmenu->AppendSeparator();
             MyAppend(
                 imgmenu, A_SAVE_AS_JPEG, _("Embed as &JPEG"),
@@ -493,16 +488,18 @@ struct TSFrame : wxFrame {
             imgmenu->AppendSeparator();
             MyAppend(imgmenu, A_LASTIMAGE, _("Insert last image") + "\tSHIFT+ALT+I",
                      _("Insert the last image that has been inserted before in TreeSheets."));
-            MyAppend(imgmenu, A_IMAGER, _("Remo&ve"),
-                     _("Remove image(s) from the selected cells"));
+            MyAppend(imgmenu, A_IMAGER, _("Remo&ve"), _("Remove image(s) from the selected cells"));
 
             auto *navmenu = new wxMenu();
             MyAppend(navmenu, A_BROWSE, _("Open link in &browser") + "\tF5",
-                     _("Follows the link at the cursor or in the selected cell, or else opens its text in the browser"));
+                     _("Follows the link at the cursor or in the selected cell, or else opens its "
+                       "text in the browser"));
             MyAppend(navmenu, A_BROWSEF, _("Open &file") + "\tF4",
-                     _("Opens up the text from the selected cell in default application for the file type"));
+                     _("Opens up the text from the selected cell in default application for the "
+                       "file type"));
             MyAppend(navmenu, A_HYPERLINK, _("&Link...") + "\tCTRL+K",
-                     _("Links the selected text to a web page, a file or the nearest cell with that text (CTRL+click follows it)"));
+                     _("Links the selected text to a web page, a file or the nearest cell with "
+                       "that text (CTRL+click follows it)"));
 
             auto *laymenu = new wxMenu();
             auto layhelp =
@@ -547,14 +544,16 @@ struct TSFrame : wxFrame {
                        "cells get"));
             MyAppend(pastemenu, A_PASTETEXT, _("Paste as &Text"),
                      _("Paste the text of the clipboard without the styles of the copied cells"));
-            MyAppend(pastemenu, A_PASTETSV, _("Paste as Tab-Separated &Grid") + "\tCTRL+ALT+V",
-                     _("Paste the text of the clipboard as a grid, with tabs separating the columns "
-                       "and lines separating the rows"));
+            MyAppend(
+                pastemenu, A_PASTETSV, _("Paste as Tab-Separated &Grid") + "\tCTRL+ALT+V",
+                _("Paste the text of the clipboard as a grid, with tabs separating the columns "
+                  "and lines separating the rows"));
 
             editmenu = new wxMenu();
             MyAppend(editmenu, wxID_CUT, _("Cu&t") + "\tCTRL+X", _("Cut selection"));
             MyAppend(editmenu, wxID_COPY, _("&Copy") + "\tCTRL+C", _("Copy selection"));
             MyAppend(editmenu, wxID_PASTE, _("&Paste") + "\tCTRL+V", _("Paste clipboard contents"));
+            MyAppend(editmenu, A_REGISTERS, _("Registers"));
             editmenu->AppendSubMenu(copymenu, _("Cop&y Special"));
             editmenu->AppendSubMenu(pastemenu, _("Paste Speci&al"));
             editmenu->AppendSeparator();
@@ -580,11 +579,11 @@ struct TSFrame : wxFrame {
                      _("Deletes the entire word before the cursor"));
             editmenu->AppendSeparator();
             MyAppend(editmenu, A_ENTERGRID,
-                     #ifdef __WXMAC__
+#ifdef __WXMAC__
                      _("&Insert New Grid") + "\tCTRL+G",
-                     #else
+#else
                      _("&Insert New Grid") + "\tINSERT",
-                     #endif
+#endif
                      _("Adds a grid to the selected cell"));
             MyAppend(editmenu, A_ENTERGRIDN, _("Insert New &NxN Grid") + "\tCTRL+SHIFT+ENTER",
                      _("Adds a NxN grid to the selected cell"));
@@ -596,11 +595,11 @@ struct TSFrame : wxFrame {
             // F10 is tied to the OS on both Ubuntu and OS X, and SHIFT+F10 is now right
             // click on all platforms?
             MyAppend(editmenu, A_FOLD,
-                     #ifndef WIN32
+#ifndef WIN32
                      _("Toggle Fold (CTRL+double-click)") + "\tCTRL+F10",
-                     #else
+#else
                      _("Toggle Fold (CTRL+double-click)") + "\tF10",
-                     #endif
+#endif
                      _("Toggles showing the grid of the selected cell(s)"));
             MyAppend(editmenu, A_FOLDALL,
                      _("Fold All (CTRL+SHIFT+double-click)") + "\tCTRL+SHIFT+F10",
@@ -624,6 +623,7 @@ struct TSFrame : wxFrame {
         }
 
         auto *semenu = new wxMenu();
+        MyAppend(semenu, A_CELLS, _("Jump to cell"));
         MyAppend(semenu, wxID_FIND, _("&Search") + "\tCTRL+F", _("Find in document"));
         semenu->AppendCheckItem(A_CASESENSITIVESEARCH, _("Case-sensitive search"));
         semenu->Check(A_CASESENSITIVESEARCH, sys->casesensitivesearch);
@@ -704,23 +704,24 @@ struct TSFrame : wxFrame {
                  _("&Decrease font size (CTRL+ALT+SHIFT+mousewheel)") + "\tCTRL+,");
         MyAppend(viewmenu, A_RESETFONTSIZE, _("&Reset font size") + "\tCTRL+-");
         viewmenu->AppendSeparator();
+        MyAppend(viewmenu, A_TABS, _("Open tabs"));
         MyAppend(viewmenu, A_NEXTFILE, _("&Next tab") + "\tCTRL+TAB",
                  _("Go to the document in the next tab"));
         MyAppend(viewmenu, A_PREVFILE, _("Previous tab") + "\tCTRL+SHIFT+TAB",
                  _("Go to the document in the previous tab"));
         viewmenu->AppendSeparator();
         MyAppend(viewmenu, A_FULLSCREEN,
-                 #ifdef __WXMAC__
+#ifdef __WXMAC__
                  _("Toggle &Fullscreen View") + "\tCTRL+F11");
-                 #else
+#else
                  _("Toggle &Fullscreen View") + "\tF11");
-                 #endif
+#endif
         MyAppend(viewmenu, A_SCALED,
-                 #ifdef __WXMAC__
+#ifdef __WXMAC__
                  _("&Scaled Presentation View") + "\tCTRL+F12", "", wxITEM_CHECK);
-                 #else
+#else
                  _("&Scaled Presentation View") + "\tF12", "", wxITEM_CHECK);
-                 #endif
+#endif
         viewmenu->AppendSeparator();
         viewmenu->AppendSubMenu(scrollmenu, _("Scroll Sheet"));
         viewmenu->AppendSubMenu(filtermenu, _("Filter"));
@@ -754,9 +755,8 @@ struct TSFrame : wxFrame {
         MyAppend(optmenu, A_COLORS, _("&Colors..."),
                  _("Set the colors of the cursor, hover shadow, search results, operations and "
                    "the custom color of the color dropdowns"));
-        MyAppend(
-            optmenu, A_COLCELL, _("&Set custom color from cell background"),
-            _("Set a custom color for the color dropdowns from the selected cell background"));
+        MyAppend(optmenu, A_COLCELL, _("&Set custom color from cell background"),
+                 _("Set a custom color for the color dropdowns from the selected cell background"));
         MyAppend(optmenu, A_DEFBGCOL, _("Background color..."),
                  _("Set the color for the document background"));
         optmenu->AppendSeparator();
@@ -786,18 +786,19 @@ struct TSFrame : wxFrame {
         optmenu->AppendCheckItem(A_STARTMINIMIZED, _("Start minimized"),
                                  _("Start the application minimized"));
         optmenu->Check(A_STARTMINIMIZED, sys->startminimized);
-        #if wxUSE_HOTKEY
-            optmenu->AppendCheckItem(
-                A_GLOBALKEY, _("Show and hide from any application"),
-                wxString::Format(_("%s shows TreeSheets or minimizes it, wherever the focus is"),
-                                 sys->globalkeyname));
-            optmenu->Check(A_GLOBALKEY, sys->globalkey);
-        #endif
+#if wxUSE_HOTKEY
+        optmenu->AppendCheckItem(
+            A_GLOBALKEY, _("Show and hide from any application"),
+            wxString::Format(_("%s shows TreeSheets or minimizes it, wherever the focus is"),
+                             sys->globalkeyname));
+        optmenu->Check(A_GLOBALKEY, sys->globalkey);
+#endif
         optmenu->AppendSeparator();
         optmenu->AppendCheckItem(A_ZOOMSCR, _("Swap mousewheel scrolling and zooming"));
         optmenu->Check(A_ZOOMSCR, sys->zoomscroll);
         optmenu->AppendCheckItem(A_THINSELC, _("Navigate in between cells with cursor keys"),
-                                 _("Toggle whether the cursor keys are used for navigation in addition to text editing"));
+                                 _("Toggle whether the cursor keys are used for navigation in "
+                                   "addition to text editing"));
         optmenu->Check(A_THINSELC, sys->thinselc);
         optmenu->AppendCheckItem(A_HOVERZOOM, _("Hover zoom"), _("Zoom on cells cursor hovers on"));
         optmenu->Check(A_HOVERZOOM, sys->hoverzoom);
@@ -860,11 +861,14 @@ struct TSFrame : wxFrame {
         MyAppend(langmenu, A_CLRVIEW, _("&Clear Views"));
 
         auto *helpmenu = new wxMenu();
+        MyAppend(helpmenu, A_KEYS, _("Keyboard guide") + "\tF1");
+        MyAppend(helpmenu, A_ACTIONS, _("Actions"));
+        helpmenu->AppendSeparator();
         MyAppend(helpmenu, wxID_ABOUT, _("&About..."), _("Show About dialog"));
         MyAppend(helpmenu, A_CHECKUPDATES, _("Check for &Updates..."),
                  _("Check whether there is a newer release of TreeSheets"));
         helpmenu->AppendSeparator();
-        MyAppend(helpmenu, wxID_HELP, _("Interactive &tutorial") + "\tF1",
+        MyAppend(helpmenu, wxID_HELP, _("Interactive &tutorial"),
                  _("Load an interactive tutorial in TreeSheets"));
         MyAppend(helpmenu, A_HELP_OP_REF, _("Operation reference") + "\tCTRL+ALT+F1",
                  _("Load an interactive program operation reference in TreeSheets"));
@@ -873,10 +877,10 @@ struct TSFrame : wxFrame {
         helpmenu->AppendSeparator();
         MyAppend(helpmenu, A_TUTORIALWEBPAGE, _("Tutorial &web page"),
                  _("Open the tutorial web page in browser"));
-        #ifdef ENABLE_LOBSTER
-            MyAppend(helpmenu, A_SCRIPTREFERENCE, _("&Script reference"),
+#ifdef ENABLE_LOBSTER
+        MyAppend(helpmenu, A_SCRIPTREFERENCE, _("&Script reference"),
                  _("Open the Lobster script reference in browser"));
-        #endif
+#endif
 
         wxAcceleratorEntry entries[2];
         entries[0].Set(wxACCEL_SHIFT, WXK_DELETE, A_DELGRID);
@@ -890,41 +894,40 @@ struct TSFrame : wxFrame {
         menubar->Append(semenu, _("&Search"));
         menubar->Append(viewmenu, _("&View"));
         menubar->Append(optmenu, _("&Options"));
-        #ifdef ENABLE_LOBSTER
-            scriptmenu = new wxMenu();
-            UpdateScriptMenu(scriptmenu);
-            menubar->Append(scriptmenu, _("S&cript"));
-        #endif
+#ifdef ENABLE_LOBSTER
+        scriptmenu = new wxMenu();
+        UpdateScriptMenu(scriptmenu);
+        menubar->Append(scriptmenu, _("S&cript"));
+#endif
         menubar->Append(langmenu, _("&Program"));
         menubar->Append(helpmenu,
-                        #ifdef __WXMAC__
+#ifdef __WXMAC__
                         wxApp::s_macHelpMenuTitleName  // so merges with osx provided help
-                        #else
+#else
                         _("&Help")
-                        #endif
-                        );
-        #ifdef __WXMAC__
+#endif
+        );
+#ifdef __WXMAC__
         // these don't seem to work anymore in the newer wxWidgets, handled in the menu event
         // handler below instead
         wxApp::s_macAboutMenuItemId = wxID_ABOUT;
         wxApp::s_macExitMenuItemId = wxID_EXIT;
         wxApp::s_macPreferencesMenuItemId =
             wxID_SELECT_FONT;  // we have no prefs, so for now just select the font
-        #endif
+#endif
         SetMenuBar(menubar);
 
         RefreshToolBar();
 
-        auto *sb = CreateStatusBar(5);
+        auto *sb = CreateStatusBar(6);
         SetStatusBarPane(0);
         SetDPIAwareStatusWidths();
         sb->Show(sys->showstatusbar);
 
-        notebook =
-            new wxAuiNotebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                              wxAUI_NB_TAB_MOVE | wxAUI_NB_TAB_SPLIT | wxAUI_NB_SCROLL_BUTTONS |
-                                  wxAUI_NB_WINDOWLIST_BUTTON | wxAUI_NB_CLOSE_ON_ALL_TABS |
-                                  GetTabPosition());
+        notebook = new wxAuiNotebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                     wxAUI_NB_TAB_MOVE | wxAUI_NB_TAB_SPLIT |
+                                         wxAUI_NB_SCROLL_BUTTONS | wxAUI_NB_WINDOWLIST_BUTTON |
+                                         wxAUI_NB_CLOSE_ON_ALL_TABS | GetTabPosition());
 
         // Where the window was, on the display that showed its middle, made to fit that display.
         // If that display is gone (or nothing was saved), a default place on the primary one.
@@ -983,7 +986,12 @@ struct TSFrame : wxFrame {
                 if (pane.window != nullptr) { pane.BestSize(pane.window->GetBestSize()); }
             }
         }
+        if (!sys->showtoolbar) {
+            for (const auto &name : GetToolbarPaneNames()) { aui.GetPane(name).Hide(); }
+        }
         aui.Update();
+        SetDPIAwareStatusWidths();
+        SetStatusText(_("hjkl  Move     i  Insert     \\  Actions     F1  Help"));
 
         Show(!IsIconized());
 
@@ -994,19 +1002,19 @@ struct TSFrame : wxFrame {
         ReflowToolbars();
 
         if (sys->startminimized) {
-            #ifdef __WXGTK__
-                CallAfter([this]() { Iconize(true); });
-            #else
-                Iconize(true);
-            #endif
+#ifdef __WXGTK__
+            CallAfter([this]() { Iconize(true); });
+#else
+            Iconize(true);
+#endif
         }
 
         Bind(wxEVT_DPI_CHANGED, &TSFrame::OnDPIChanged, this);
         Bind(wxEVT_MENU, &TSFrame::OnMenu, this, wxID_ANY);
-        #ifdef __WXMAC__
-            BypassMacMenuForFunctionKeys(
-                [] { return dynamic_cast<TSCanvas *>(wxWindow::FindFocus()) != nullptr; });
-        #endif
+#ifdef __WXMAC__
+        BypassMacMenuForFunctionKeys(
+            [] { return dynamic_cast<TSCanvas *>(wxWindow::FindFocus()) != nullptr; });
+#endif
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateStyle, this, wxID_BOLD);
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateStyle, this, wxID_ITALIC);
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateStyle, this, A_TT);
@@ -1017,13 +1025,16 @@ struct TSFrame : wxFrame {
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateBorder, this, A_BORD0, A_BORD5);
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateNoteOrLink, this, A_EDITNOTE);
         Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateNoteOrLink, this, A_HYPERLINK);
-        Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &ue) {
-            auto *canvas = GetCurrentTab();
-            ue.Check(canvas != nullptr && canvas->doc->scaledviewingmode);
-        }, A_SCALED);
-        #if wxUSE_WEBREQUEST
-            Bind(wxEVT_WEBREQUEST_STATE, &TSFrame::OnUpdateCheck, this, A_CHECKUPDATES);
-        #endif
+        Bind(
+            wxEVT_UPDATE_UI,
+            [this](wxUpdateUIEvent &ue) {
+                auto *canvas = GetCurrentTab();
+                ue.Check(canvas != nullptr && canvas->doc->scaledviewingmode);
+            },
+            A_SCALED);
+#if wxUSE_WEBREQUEST
+        Bind(wxEVT_WEBREQUEST_STATE, &TSFrame::OnUpdateCheck, this, A_CHECKUPDATES);
+#endif
         for (int id : {A_MARKDATA, A_MARKCODE, A_MARKVARD, A_MARKVARU, A_MARKVIEWH, A_MARKVIEWV,
                        A_MARKFORMULA}) {
             Bind(wxEVT_UPDATE_UI, &TSFrame::OnUpdateCellType, this, id);
@@ -1031,13 +1042,13 @@ struct TSFrame : wxFrame {
         Bind(wxEVT_CHAR_HOOK, &TSFrame::OnCharHook, this, A_SEARCH);
         Bind(wxEVT_CHAR_HOOK, &TSFrame::OnCharHook, this, A_REPLACE);
         Bind(wxEVT_CHAR_HOOK, &TSFrame::OnCharHook, this, A_FORMULABAR);
-        #ifdef __WXMSW__
-            // Wherever the focus is. Holding Alt repeats it, also while using it with the mouse.
-            Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &ke) {
-                if (ke.GetKeyCode() == WXK_ALT && !ke.IsAutoRepeat()) { altwithmouse = false; }
-                ke.Skip();
-            });
-        #endif
+#ifdef __WXMSW__
+        // Wherever the focus is. Holding Alt repeats it, also while using it with the mouse.
+        Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &ke) {
+            if (ke.GetKeyCode() == WXK_ALT && !ke.IsAutoRepeat()) { altwithmouse = false; }
+            ke.Skip();
+        });
+#endif
         Bind(wxEVT_TEXT, &TSFrame::OnSearch, this, A_SEARCH);
         Bind(wxEVT_CLOSE_WINDOW, &TSFrame::OnClosing, this);
         Bind(wxEVT_MAXIMIZE, &TSFrame::OnMaximize, this);
@@ -1049,10 +1060,10 @@ struct TSFrame : wxFrame {
         // Also give the keyboard back to the document when a dropdown closes without a choice.
         Bind(wxEVT_COMBOBOX_CLOSEUP, [this](wxCommandEvent &) { ReFocus(); });
         Bind(wxEVT_ICONIZE, &TSFrame::OnIconize, this);
-        #if wxUSE_HOTKEY
-            Bind(wxEVT_HOTKEY, [this](wxKeyEvent &) { ToggleShown(); });
-            UpdateGlobalKey();
-        #endif
+#if wxUSE_HOTKEY
+        Bind(wxEVT_HOTKEY, [this](wxKeyEvent &) { ToggleShown(); });
+        UpdateGlobalKey();
+#endif
         Bind(wxEVT_SIZE, &TSFrame::OnSize, this);
         Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, &TSFrame::OnTabChange, this, wxID_ANY);
         Bind(wxEVT_MENU_OPEN, &TSFrame::OnMenuOpen, this);
@@ -1191,55 +1202,52 @@ struct TSFrame : wxFrame {
 
         auto *formulatb = NewToolbar();
         AddToolbarLabel(formulatb, _("Formula "));
-        #if defined(__WXGTK3__) && defined(TREESHEETS_USE_PANGO)
-            // wxGTK turns wxTE_PROCESS_ENTER off while the suggestions are shown, but can lose
-            // count of them, so that ENTER applies the formula rather than picking a suggestion.
-            // GTK emits "activate" only for an ENTER that the suggestions don't take.
-            formulatb->AddControl(formulabar = new TSTextCtrl(formulatb, A_FORMULABAR, "",
-                                                              wxDefaultPosition,
-                                                              FromDIP(wxSize(240, 22)),
-                                                              wxWANTS_CHARS));
-            g_signal_connect(formulabar->GetHandle(), "activate",
-                             G_CALLBACK(+[](GtkEntry *, TSFrame *frame) {
-                                 frame->OnFormulaBarEnter();
-                             }),
-                             this);
-        #else
-            formulatb->AddControl(formulabar = new TSTextCtrl(
-                                      formulatb, A_FORMULABAR, "", wxDefaultPosition,
-                                      FromDIP(wxSize(240, 22)), wxWANTS_CHARS | wxTE_PROCESS_ENTER));
-            formulabar->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { OnFormulaBarEnter(); });
-        #endif
+#if defined(__WXGTK3__) && defined(TREESHEETS_USE_PANGO)
+        // wxGTK turns wxTE_PROCESS_ENTER off while the suggestions are shown, but can lose
+        // count of them, so that ENTER applies the formula rather than picking a suggestion.
+        // GTK emits "activate" only for an ENTER that the suggestions don't take.
+        formulatb->AddControl(formulabar =
+                                  new TSTextCtrl(formulatb, A_FORMULABAR, "", wxDefaultPosition,
+                                                 FromDIP(wxSize(240, 22)), wxWANTS_CHARS));
+        g_signal_connect(
+            formulabar->GetHandle(), "activate",
+            G_CALLBACK(+[](GtkEntry *, TSFrame *frame) { frame->OnFormulaBarEnter(); }), this);
+#else
+        formulatb->AddControl(formulabar = new TSTextCtrl(
+                                  formulatb, A_FORMULABAR, "", wxDefaultPosition,
+                                  FromDIP(wxSize(240, 22)), wxWANTS_CHARS | wxTE_PROCESS_ENTER));
+        formulabar->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { OnFormulaBarEnter(); });
+#endif
         formulabar->AutoComplete(formulacompleter = new FormulaCompleter);
-        #ifdef __WXMAC__
-            // wxOSX shows the suggestions only for Cocoa's complete: (ESCAPE, which leaves the
-            // formula bar), so show them after each change, as on the other platforms, but not
-            // after deleting or while moving in the list. complete: inserts the first one, also
-            // a change, and only works after Cocoa is done with the key or the chosen one.
-            // wxOSX drops suggestions that don't start with the text, also by case.
-            formulabar->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &ke) {
-                auto k = ke.GetKeyCode();
-                formulabarskip = k == WXK_BACK || k == WXK_DELETE || k == WXK_UP || k == WXK_DOWN;
-                ke.Skip();
+#ifdef __WXMAC__
+        // wxOSX shows the suggestions only for Cocoa's complete: (ESCAPE, which leaves the
+        // formula bar), so show them after each change, as on the other platforms, but not
+        // after deleting or while moving in the list. complete: inserts the first one, also
+        // a change, and only works after Cocoa is done with the key or the chosen one.
+        // wxOSX drops suggestions that don't start with the text, also by case.
+        formulabar->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &ke) {
+            auto k = ke.GetKeyCode();
+            formulabarskip = k == WXK_BACK || k == WXK_DELETE || k == WXK_UP || k == WXK_DOWN;
+            ke.Skip();
+        });
+        formulabar->Bind(wxEVT_TEXT, [this](wxCommandEvent &ce) {
+            ce.Skip();
+            if (std::exchange(formulabarskip, false) || formulabarcompleting) { return; }
+            CallAfter([this] {
+                auto s = formulabar->GetValue();
+                wxArrayString res;
+                formulacompleter->GetCompletions(s, res);
+                if (res.empty()) { return; }
+                if (!res[0].StartsWith(s)) {
+                    formulabar->ChangeValue(res[0].Left(s.Len()));
+                    formulabar->SetInsertionPointEnd();
+                }
+                formulabarcompleting = true;
+                ShowMacCompletions(formulabar->GetHandle());
+                formulabarcompleting = false;
             });
-            formulabar->Bind(wxEVT_TEXT, [this](wxCommandEvent &ce) {
-                ce.Skip();
-                if (std::exchange(formulabarskip, false) || formulabarcompleting) { return; }
-                CallAfter([this] {
-                    auto s = formulabar->GetValue();
-                    wxArrayString res;
-                    formulacompleter->GetCompletions(s, res);
-                    if (res.empty()) { return; }
-                    if (!res[0].StartsWith(s)) {
-                        formulabar->ChangeValue(res[0].Left(s.Len()));
-                        formulabar->SetInsertionPointEnd();
-                    }
-                    formulabarcompleting = true;
-                    ShowMacCompletions(formulabar->GetHandle());
-                    formulabarcompleting = false;
-                });
-            });
-        #endif
+        });
+#endif
         // Keys without CTRL or ALT, such as ENTER and the arrows, are for the formula bar and its
         // suggestions rather than the menu shortcuts. Others are as in any text control.
         formulabar->Bind(wxEVT_ACCELERATOR_KEY, [](wxAcceleratorKeyEvent &ae) {
@@ -1265,20 +1273,23 @@ struct TSFrame : wxFrame {
 
         auto *cellcolortb = NewToolbar();
         AddToolbarLabel(cellcolortb, _("Cell "));
-        cellcolortb->AddControl(cellcolordropdown = new ColorDropdown(
-            cellcolortb, A_CELLCOLOR, GetColorIndex(sys->lastcellcolor, 1)));
+        cellcolortb->AddControl(
+            cellcolordropdown =
+                new ColorDropdown(cellcolortb, A_CELLCOLOR, GetColorIndex(sys->lastcellcolor, 1)));
         FinishToolbar(cellcolortb, "cellcolortb", _("Cell color operations"));
 
         auto *textcolortb = NewToolbar();
         AddToolbarLabel(textcolortb, _("Text "));
-        textcolortb->AddControl(textcolordropdown = new ColorDropdown(
-            textcolortb, A_TEXTCOLOR, GetColorIndex(sys->lasttextcolor, 2)));
+        textcolortb->AddControl(
+            textcolordropdown =
+                new ColorDropdown(textcolortb, A_TEXTCOLOR, GetColorIndex(sys->lasttextcolor, 2)));
         FinishToolbar(textcolortb, "textcolortb", _("Text color operations"));
 
         auto *bordercolortb = NewToolbar();
         AddToolbarLabel(bordercolortb, _("Border "));
-        bordercolortb->AddControl(bordercolordropdown = new ColorDropdown(
-            bordercolortb, A_BORDCOLOR, GetColorIndex(sys->lastbordcolor, 7)));
+        bordercolortb->AddControl(bordercolordropdown =
+                                      new ColorDropdown(bordercolortb, A_BORDCOLOR,
+                                                        GetColorIndex(sys->lastbordcolor, 7)));
         FinishToolbar(bordercolortb, "bordercolortb", _("Border color operations"));
 
         auto *imagetb = NewToolbar();
@@ -1291,8 +1302,7 @@ struct TSFrame : wxFrame {
         auto *styletb = NewToolbar();
         AddToolbarIcon(styletb, _("Bold (CTRL+b)"), wxID_BOLD, "bold", wxITEM_CHECK);
         AddToolbarIcon(styletb, _("Italic (CTRL+i)"), wxID_ITALIC, "italic", wxITEM_CHECK);
-        AddToolbarIcon(styletb, _("Underline (CTRL+u)"), wxID_UNDERLINE, "underline",
-                       wxITEM_CHECK);
+        AddToolbarIcon(styletb, _("Underline (CTRL+u)"), wxID_UNDERLINE, "underline", wxITEM_CHECK);
         AddToolbarIcon(styletb, _("Strikethrough (CTRL+t)"), wxID_STRIKETHROUGH, "strikethrough",
                        wxITEM_CHECK);
         AddToolbarIcon(styletb, _("Typewriter (CTRL+ALT+t)"), A_TT, "typewriter", wxITEM_CHECK);
@@ -1383,7 +1393,9 @@ struct TSFrame : wxFrame {
         for (auto *pane : toolbars) { wanted[pane->name] = {pane->dock_row, pane->dock_pos}; }
         if (wanted != current) { aui.Update(); }
         appliedlayout.clear();
-        for (auto *pane : toolbars) { appliedlayout[pane->name] = {pane->dock_row, pane->dock_pos}; }
+        for (auto *pane : toolbars) {
+            appliedlayout[pane->name] = {pane->dock_row, pane->dock_pos};
+        }
     }
 
     // The perspective to persist: like the current one, but with toolbar rows as arranged by the
@@ -1415,6 +1427,7 @@ struct TSFrame : wxFrame {
     }
 
     void OnSize(wxSizeEvent &se) {
+        SetDPIAwareStatusWidths();
         se.Skip();
         ReflowToolbars();
     }
@@ -1459,75 +1472,74 @@ struct TSFrame : wxFrame {
     // Asks GitHub for the latest release, see OnUpdateCheck(). Without wxWebRequest, opens the
     // releases page instead.
     wxString CheckForUpdates() {
-        #if wxUSE_WEBREQUEST
-            if (updaterequest.IsOk() && updaterequest.GetState() == wxWebRequest::State_Active) {
-                return _("Checking for updates...");
-            }
-            updaterequest = wxWebSession::GetDefault().CreateRequest(
-                this, "https://api.github.com/repos/aardappel/treesheets/releases/latest",
-                A_CHECKUPDATES);
-            updaterequest.SetHeader("Accept", "application/vnd.github+json");
-            updaterequest.SetHeader("User-Agent", "TreeSheets/" PACKAGE_VERSION);
-            updaterequest.Start();
+#if wxUSE_WEBREQUEST
+        if (updaterequest.IsOk() && updaterequest.GetState() == wxWebRequest::State_Active) {
             return _("Checking for updates...");
-        #else
-            wxLaunchDefaultBrowser(releasesurl);
-            return wxEmptyString;
-        #endif
+        }
+        updaterequest = wxWebSession::GetDefault().CreateRequest(
+            this, "https://api.github.com/repos/aardappel/treesheets/releases/latest",
+            A_CHECKUPDATES);
+        updaterequest.SetHeader("Accept", "application/vnd.github+json");
+        updaterequest.SetHeader("User-Agent", "TreeSheets/" PACKAGE_VERSION);
+        updaterequest.Start();
+        return _("Checking for updates...");
+#else
+        wxLaunchDefaultBrowser(releasesurl);
+        return wxEmptyString;
+#endif
     }
 
-    #if wxUSE_WEBREQUEST
-        // Tells whether the latest release is newer than this version, and offers to open its
-        // page. A version that is not a release, e.g. of a local build, counts as older.
-        void OnUpdateCheck(wxWebRequestEvent &we) {
-            auto state = we.GetState();
-            if (state != wxWebRequest::State_Completed && state != wxWebRequest::State_Failed) {
-                return;
-            }
-            SetStatus(wxEmptyString);
-            const auto title = _("Check for Updates");
-            if (state == wxWebRequest::State_Failed) {
-                wxMessageBox(wxString::Format(_("Could not check for updates: %s"),
-                                              we.GetErrorDescription()),
-                             title, wxOK | wxICON_ERROR, this);
-                return;
-            }
-            // The release is a JSON object with one "tag_name": "vX.Y.Z".
-            auto json = we.GetResponse().AsString();
-            auto key = json.find("\"tag_name\"");
-            auto start = key == wxString::npos ? key : json.find('"', json.find(':', key) + 1);
-            auto end = start == wxString::npos ? start : json.find('"', start + 1);
-            auto tag = end == wxString::npos ? wxString() : json.Mid(start + 1, end - start - 1);
-            wxString available;
-            auto version = [](const wxString &s, std::array<int, 3> &v) {
-                return wxSscanf(s, "%d.%d.%d", &v[0], &v[1], &v[2]) == 3;
-            };
-            std::array<int, 3> latest {}, current {};
-            if (!tag.StartsWith("v", &available) || !version(available, latest)) {
-                wxMessageBox(_("Could not check for updates: no release found."), title,
-                             wxOK | wxICON_ERROR, this);
-            } else if (version(PACKAGE_VERSION, current) && !(current < latest)) {
-                wxMessageBox(wxString::Format(_("TreeSheets %s is the latest version."),
-                                              PACKAGE_VERSION),
-                             title, wxOK | wxICON_INFORMATION, this);
-            } else if (wxMessageBox(wxString::Format(_("TreeSheets %s is available, you have "
-                                                       "%s.\nDo you want to open its download "
-                                                       "page?"),
-                                                     available, PACKAGE_VERSION),
-                                    title, wxYES_NO | wxICON_INFORMATION, this) == wxYES) {
-                wxLaunchDefaultBrowser(wxString(releasesurl) + "/tag/" + tag);
-            }
+#if wxUSE_WEBREQUEST
+    // Tells whether the latest release is newer than this version, and offers to open its
+    // page. A version that is not a release, e.g. of a local build, counts as older.
+    void OnUpdateCheck(wxWebRequestEvent &we) {
+        auto state = we.GetState();
+        if (state != wxWebRequest::State_Completed && state != wxWebRequest::State_Failed) {
+            return;
         }
-    #endif
+        SetStatus(wxEmptyString);
+        const auto title = _("Check for Updates");
+        if (state == wxWebRequest::State_Failed) {
+            wxMessageBox(
+                wxString::Format(_("Could not check for updates: %s"), we.GetErrorDescription()),
+                title, wxOK | wxICON_ERROR, this);
+            return;
+        }
+        // The release is a JSON object with one "tag_name": "vX.Y.Z".
+        auto json = we.GetResponse().AsString();
+        auto key = json.find("\"tag_name\"");
+        auto start = key == wxString::npos ? key : json.find('"', json.find(':', key) + 1);
+        auto end = start == wxString::npos ? start : json.find('"', start + 1);
+        auto tag = end == wxString::npos ? wxString() : json.Mid(start + 1, end - start - 1);
+        wxString available;
+        auto version = [](const wxString &s, std::array<int, 3> &v) {
+            return wxSscanf(s, "%d.%d.%d", &v[0], &v[1], &v[2]) == 3;
+        };
+        std::array<int, 3> latest {}, current {};
+        if (!tag.StartsWith("v", &available) || !version(available, latest)) {
+            wxMessageBox(_("Could not check for updates: no release found."), title,
+                         wxOK | wxICON_ERROR, this);
+        } else if (version(PACKAGE_VERSION, current) && !(current < latest)) {
+            wxMessageBox(
+                wxString::Format(_("TreeSheets %s is the latest version."), PACKAGE_VERSION), title,
+                wxOK | wxICON_INFORMATION, this);
+        } else if (wxMessageBox(wxString::Format(_("TreeSheets %s is available, you have "
+                                                   "%s.\nDo you want to open its download "
+                                                   "page?"),
+                                                 available, PACKAGE_VERSION),
+                                title, wxYES_NO | wxICON_INFORMATION, this) == wxYES) {
+            wxLaunchDefaultBrowser(wxString(releasesurl) + "/tag/" + tag);
+        }
+    }
+#endif
 
     // Shows whether the selected cell has a note, or the selected text a link (see
     // Document::SelectedLink()), by checking its toolbar button. The menu items can't be checked.
     void OnUpdateNoteOrLink(wxUpdateUIEvent &ue) {
         if (wxDynamicCast(ue.GetEventObject(), wxAuiToolBar) == nullptr) { return; }
         auto *canvas = GetCurrentTab();
-        ue.Check(canvas != nullptr && (ue.GetId() == A_EDITNOTE
-                                           ? canvas->doc->SelectionHasNote()
-                                           : canvas->doc->SelectionHasLink()));
+        ue.Check(canvas != nullptr && (ue.GetId() == A_EDITNOTE ? canvas->doc->SelectionHasNote()
+                                                                : canvas->doc->SelectionHasLink()));
     }
 
     // Checks the cell type all selected cells have, if they have the same one.
@@ -1535,6 +1547,137 @@ struct TSFrame : wxFrame {
         auto *canvas = GetCurrentTab();
         ue.Check(canvas != nullptr &&
                  canvas->doc->SelectionHasCellType(Document::MarkCellType(ue.GetId())));
+    }
+
+    void Browse(int kind, const wxString &query = {}) {
+        auto *canvas = GetCurrentTab();
+        if (!canvas) { return; }
+        auto &doc = *canvas->doc;
+        auto *bar = GetMenuBar();
+        int id;
+        bool shift;
+        vector<Vim::Place> cells;
+        {
+            VimPicker picker(this, bar->FindItem(kind)->GetItemLabelText(), query, kind);
+            if (kind == A_TABS) {
+                loop(i, notebook->GetPageCount()) {
+                    auto *tab = static_cast<TSCanvas *>(notebook->GetPage(i));
+                    picker.items.push_back(
+                        {wxString() << i + 1, notebook->GetPageText(i), {}, tab->doc->filename, i});
+                }
+            } else if (kind == A_CELLS) {
+                vector<wxPoint> path;
+                auto collect = [&](auto &self, Grid &grid, const wxString &trail) -> void {
+                    loopv(i, grid.cells) {
+                        auto &c = grid.cells[i];
+                        if (!c->HasContent() && c->note.empty() && !c->formula) { continue; }
+                        int x = i % grid.xs, y = i / grid.xs;
+                        path.emplace_back(x, y);
+                        auto pos = wxString::Format("%d:%d", y + 1, x + 1);
+                        auto label = c->HasText() ? c->text.t : c->note.BeforeFirst('\n');
+                        if (label.empty()) { label = "[…]"; }
+                        picker.items.push_back({pos, label, trail, c->note, int(cells.size())});
+                        cells.push_back({0, {path.rbegin(), path.rend()}});
+                        if (c->grid) {
+                            self(self, *c->grid, trail.empty() ? label : trail + " / " + label);
+                        }
+                        path.pop_back();
+                    }
+                };
+                collect(collect, *doc.root->grid, {});
+            } else if (kind == A_REGISTERS) {
+                picker.Registers(doc.vim);
+            } else if (kind == A_TAGS) {
+                if (doc.tags.empty()) {
+                    return SetStatus(_("There are no tags in this document."));
+                }
+                for (auto &[name, colors] : doc.tags) {
+                    picker.items.push_back({{}, name, _("Tag"), {}, int(picker.items.size())});
+                }
+            } else if (kind == A_OPENIMGDROPDOWN || kind == A_OPENCELLCOLOR ||
+                       kind == A_OPENTEXTCOLOR || kind == A_OPENBORDCOLOR) {
+                wxVector<wxBitmapBundle> icons;
+                if (kind == A_OPENIMGDROPDOWN) {
+                    loopv(i, imagedropdown->filenames) {
+                        auto name = wxFileName(imagedropdown->filenames[i]).GetName();
+                        picker.items.push_back({wxString() << i + 1, name, {}, {}, i});
+                        auto &bitmap = *imagedropdown->bitmaps_display[i];
+                        icons.push_back(
+                            wxBitmapBundle::FromImage(bitmap.ConvertToImage().Scale(18, 18)));
+                    }
+                } else {
+                    loopv(i, celltextcolors) {
+                        wxColour col(i ? celltextcolors[i] : sys->customcolor);
+                        auto name = col.GetAsString(wxC2S_HTML_SYNTAX);
+                        picker.items.push_back(
+                            {wxString() << i, name, i ? wxString() : _("Custom"), {}, i});
+                        wxBitmap bitmap(18, 18);
+                        wxMemoryDC dc(bitmap);
+                        dc.SetBackground(wxBrush(col));
+                        dc.Clear();
+                        dc.SelectObject(wxNullBitmap);
+                        icons.push_back(wxBitmapBundle::FromBitmap(bitmap));
+                    }
+                }
+                picker.list->SetSmallImages(icons);
+            } else {
+                if (kind == A_KEYS) { picker.Guide(); }
+                UpdateDocumentMenu();
+                picker.Actions(*this);
+            }
+            id = picker.Choose();
+            shift = picker.shift;
+        }
+        if (canvas != GetCurrentTab()) { return; }
+        canvas->SetFocus();
+        if (id < 0 || kind == A_KEYS) { return; }
+        if (kind == A_TABS) {
+            notebook->SetSelection(id);
+        } else if (kind == A_CELLS) {
+            if (!doc.vim.Jump(cells[id])) { return SetStatus(_("No matching cell found!")); }
+            UpdateStatus(doc.selected, true);
+            canvas->ShowTrail();
+        } else if (kind == A_REGISTERS) {
+            if (doc.vim.Typing()) {
+                canvas->EditKey(18);
+                canvas->EditKey(id);
+            } else {
+                canvas->EditKey('"');
+                canvas->EditKey(id);
+                canvas->EditKey(shift ? 'P' : 'p');
+            }
+        } else if (kind == A_TAGS) {
+            SetStatus(doc.TagSet(id));
+            doc.vim.External();
+        } else if (kind == A_OPENIMGDROPDOWN) {
+            imagedropdown->SetSelection(id);
+            wxCommandEvent event(wxEVT_COMBOBOX, A_DDIMAGE);
+            event.SetInt(id);
+            OnDDImage(event);
+        } else if (kind == A_OPENCELLCOLOR || kind == A_OPENTEXTCOLOR || kind == A_OPENBORDCOLOR) {
+            auto *box = kind == A_OPENCELLCOLOR   ? cellcolordropdown
+                        : kind == A_OPENTEXTCOLOR ? textcolordropdown
+                                                  : bordercolordropdown;
+            box->SetSelection(id);
+            doc.ColorChange(box->GetId(), id);
+        } else if (id == A_FORMULABAR) {
+            if (!sys->showtoolbar) { ProcessCommand(A_SHOWTBAR); }
+            formulabar->SetFocus();
+            formulabar->SelectAll();
+        } else if (id == A_OPENCELLCOLOR || id == A_OPENTEXTCOLOR || id == A_OPENBORDCOLOR ||
+                   id == A_OPENIMGDROPDOWN) {
+            Browse(id);
+        } else if (shift &&
+                   (Document::ActionStyle(id) || (id >= A_ALIGNAUTO && id <= A_ALIGNRIGHT) ||
+                    (id >= A_VALIGNAUTO && id <= A_ALIGNBOTTOM))) {
+            SetStatus(doc.Action(id, true));
+            doc.vim.External();
+        } else if (bar->FindItem(id)) {
+            ProcessCommand(id);
+        } else {
+            wxCommandEvent event(wxEVT_MENU, id);
+            OnMenu(event);
+        }
     }
 
     void OnMenu(wxCommandEvent &ce) {
@@ -1547,9 +1690,10 @@ struct TSFrame : wxFrame {
             long to = 0;
             tc->GetSelection(&from, &to);
             switch (ce.GetId()) {
-                #if defined(__WXMAC__)
-                // FIXME: have to emulate this behavior on Mac because menu always captures these events (??)
-                // (on Windows this is handled by TSTextCtrl::MSWShouldPreProcessMessage)
+#if defined(__WXMAC__)
+                // FIXME: have to emulate this behavior on Mac because menu always captures these
+                // events (??) (on Windows this is handled by
+                // TSTextCtrl::MSWShouldPreProcessMessage)
                 case A_MLEFT:
                 case A_LEFT:
                     if (from != to)
@@ -1582,7 +1726,7 @@ struct TSFrame : wxFrame {
                 case A_HOME: tc->SetSelection(0, 0); return;
                 case A_END: tc->SetSelection(1000, 1000); return;
                 case wxID_SELECTALL: tc->SetSelection(0, 1000); return;
-                #endif
+#endif
             }
         }
         // Store a checkbox menu item in a system variable and persist it in the config.
@@ -1594,7 +1738,12 @@ struct TSFrame : wxFrame {
             sys->cfg->Write(cfg, static_cast<long>(var = ce.GetId() - first));
         };
         switch (ce.GetId()) {
-            case A_NOP: break;
+            case A_ACTIONS:
+            case A_TABS:
+            case A_TAGS:
+            case A_REGISTERS:
+            case A_CELLS: return Browse(ce.GetId());
+            case A_KEYS: return Browse(A_KEYS, canvas->doc->vim.pending);
 
             case A_ALEFT: canvas->CursorScroll(-g_scrollratecursor, 0); break;
             case A_ARIGHT: canvas->CursorScroll(g_scrollratecursor, 0); break;
@@ -1632,139 +1781,136 @@ struct TSFrame : wxFrame {
                 }
                 break;
 
-            #ifdef ENABLE_LOBSTER
-                case A_RUNSCRIPT: {
-                    auto filename = ::wxFileSelector(
-                        _("Please select the Lobster script to run:"), ScriptDir(), "", "lobster",
-                        _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
-                        wxFD_OPEN | wxFD_FILE_MUST_EXIST, this);
-                    if (!filename.IsEmpty()) { RunScript(filename); }
-                    break;
-                }
+#ifdef ENABLE_LOBSTER
+            case A_RUNSCRIPT: {
+                auto filename = ::wxFileSelector(
+                    _("Please select the Lobster script to run:"), ScriptDir(), "", "lobster",
+                    _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
+                    wxFD_OPEN | wxFD_FILE_MUST_EXIST, this);
+                if (!filename.IsEmpty()) { RunScript(filename); }
+                break;
+            }
 
-                case A_RUNSCRIPTCODE: {
-                    wxDialog dlg(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
-                                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
-                    wxButton *openfrommenu {nullptr}, *saveadd {nullptr};
-                    // Shows the file the code came from, and what can be done with it.
-                    auto update = [&] {
-                        dlg.SetTitle(scriptfile.IsEmpty() ? _("Run Lobster code")
-                                                          : _("Run Lobster code") + " - " +
-                                                                scriptfile);
-                        openfrommenu->Enable(!sys->scripts.IsEmpty());
-                        saveadd->Enable(sys->scripts.Index(scriptfile) == wxNOT_FOUND);
-                    };
-                    auto *sizer = new wxBoxSizer(wxVERTICAL);
-                    wxTextCtrl text(&dlg, wxID_ANY, scriptcode, wxDefaultPosition, wxDefaultSize,
-                                    wxTE_MULTILINE | wxTE_DONTWRAP);
-                    text.SetFont(wxFont(wxFontInfo().Family(wxFONTFAMILY_TELETYPE)));
-                    sizer->Add(&text, 1, wxEXPAND | wxALL, 10);
-                    auto openscript = [&](const wxString &filename) {
-                        wxString code;
-                        if (wxFFile file(filename); !file.IsOpened() || !file.ReadAll(&code)) {
-                            wxMessageBox(_("Cannot open file."), filename, wxOK, &dlg);
-                            return;
-                        }
-                        text.SetValue(code);
-                        scriptfile = filename;
-                        update();
-                    };
-                    // Saves to the file the code came from, or else asks for one.
-                    auto savescript = [&](bool addtomenu) {
-                        auto filename = scriptfile;
-                        if (filename.IsEmpty()) {
-                            filename = ::wxFileSelector(
-                                _("Choose Lobster file to write"),
-                                sys->scripts.IsEmpty() ? wxString() : ScriptDir(), "", "lobster",
-                                _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
-                                wxFD_SAVE | wxFD_OVERWRITE_PROMPT, &dlg);
-                            if (filename.IsEmpty()) return;
-                            if (!wxFileName(filename).HasExt()) { filename.Append(".lobster"); }
-                        }
-                        if (wxFile file; !file.Create(filename, true) ||
-                                         !file.Write(text.GetValue())) {
-                            wxMessageBox(_("Error writing to file!"), filename, wxOK, &dlg);
-                            return;
-                        }
-                        scriptfile = filename;
-                        if (addtomenu) {
-                            AddToList(sys->scripts, filename);
-                            UpdateScriptMenu(scriptmenu);
-                        }
-                        update();
-                    };
-                    auto *buttons = new wxBoxSizer(wxHORIZONTAL);
-                    auto addbutton = [&](const wxString &label, auto onclick) {
-                        auto *button = new wxButton(&dlg, wxID_ANY, label);
-                        button->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) { onclick(); });
-                        buttons->Add(button, 0, wxRIGHT, 5);
-                        return button;
-                    };
-                    addbutton(_("&Open..."), [&] {
-                        auto filename = ::wxFileSelector(
-                            _("Please select the Lobster script to open:"), ScriptDir(), "",
-                            "lobster", _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
-                            wxFD_OPEN | wxFD_FILE_MUST_EXIST, &dlg);
-                        if (!filename.IsEmpty()) { openscript(filename); }
-                    });
-                    openfrommenu = addbutton(_("Open from &Menu..."), [&] {
-                        wxSingleChoiceDialog choice(&dlg, _("Please select the script to open:"),
-                                                    _("Open from Menu"), sys->scripts);
-                        if (choice.ShowModal() == wxID_OK && choice.GetSelection() >= 0) {
-                            openscript(sys->scripts[choice.GetSelection()]);
-                        }
-                    });
-                    addbutton(_("&Save"), [&] { savescript(false); });
-                    saveadd = addbutton(_("Save and &Add to Menu"), [&] { savescript(true); });
+            case A_RUNSCRIPTCODE: {
+                wxDialog dlg(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+                             wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+                wxButton *openfrommenu {nullptr}, *saveadd {nullptr};
+                // Shows the file the code came from, and what can be done with it.
+                auto update = [&] {
+                    dlg.SetTitle(scriptfile.IsEmpty() ? _("Run Lobster code")
+                                                      : _("Run Lobster code") + " - " + scriptfile);
+                    openfrommenu->Enable(!sys->scripts.IsEmpty());
+                    saveadd->Enable(sys->scripts.Index(scriptfile) == wxNOT_FOUND);
+                };
+                auto *sizer = new wxBoxSizer(wxVERTICAL);
+                wxTextCtrl text(&dlg, wxID_ANY, scriptcode, wxDefaultPosition, wxDefaultSize,
+                                wxTE_MULTILINE | wxTE_DONTWRAP);
+                text.SetFont(wxFont(wxFontInfo().Family(wxFONTFAMILY_TELETYPE)));
+                sizer->Add(&text, 1, wxEXPAND | wxALL, 10);
+                auto openscript = [&](const wxString &filename) {
+                    wxString code;
+                    if (wxFFile file(filename); !file.IsOpened() || !file.ReadAll(&code)) {
+                        wxMessageBox(_("Cannot open file."), filename, wxOK, &dlg);
+                        return;
+                    }
+                    text.SetValue(code);
+                    scriptfile = filename;
                     update();
-                    buttons->AddStretchSpacer();
-                    buttons->Add(dlg.CreateButtonSizer(wxOK | wxCANCEL));
-                    sizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
-                    dlg.FindWindow(wxID_OK)->SetLabel(_("&Run"));
-                    // At least as wide as the buttons, which are wider in some languages.
-                    dlg.SetSizerAndFit(sizer);
-                    auto size = dlg.GetSize();
-                    size.IncTo(FromDIP(wxSize(760, 480)));
-                    dlg.SetSize(size);
-                    text.SetFocus();
-                    auto run = dlg.ShowModal() == wxID_OK;
-                    scriptcode = text.GetValue();
-                    if (run && !scriptcode.IsEmpty()) {
-                        RunScript(scriptfile.IsEmpty() ? wxString("code") : scriptfile,
-                                  scriptcode.utf8_string());
+                };
+                // Saves to the file the code came from, or else asks for one.
+                auto savescript = [&](bool addtomenu) {
+                    auto filename = scriptfile;
+                    if (filename.IsEmpty()) {
+                        filename = ::wxFileSelector(
+                            _("Choose Lobster file to write"),
+                            sys->scripts.IsEmpty() ? wxString() : ScriptDir(), "", "lobster",
+                            _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
+                            wxFD_SAVE | wxFD_OVERWRITE_PROMPT, &dlg);
+                        if (filename.IsEmpty()) return;
+                        if (!wxFileName(filename).HasExt()) { filename.Append(".lobster"); }
                     }
-                    break;
-                }
-
-                case A_ADDSCRIPT: {
-                    wxArrayString filenames;
-                    GetFilesFromUser(filenames, this, _("Please select Lobster script file(s):"),
-                                     _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
-                                     ScriptDir());
-                    if (!filenames.IsEmpty()) {
-                        for (auto &filename : filenames) { AddToList(sys->scripts, filename); }
+                    if (wxFile file; !file.Create(filename, true) || !file.Write(text.GetValue())) {
+                        wxMessageBox(_("Error writing to file!"), filename, wxOK, &dlg);
+                        return;
+                    }
+                    scriptfile = filename;
+                    if (addtomenu) {
+                        AddToList(sys->scripts, filename);
                         UpdateScriptMenu(scriptmenu);
                     }
-                    break;
-                }
-
-                case A_DETSCRIPT:
-                    if (RemoveFromList(
-                            sys->scripts,
-                            _("Please select the script you want to remove from the list:"),
-                            _("Remove script from list..."))) {
-                        UpdateScriptMenu(scriptmenu);
+                    update();
+                };
+                auto *buttons = new wxBoxSizer(wxHORIZONTAL);
+                auto addbutton = [&](const wxString &label, auto onclick) {
+                    auto *button = new wxButton(&dlg, wxID_ANY, label);
+                    button->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) { onclick(); });
+                    buttons->Add(button, 0, wxRIGHT, 5);
+                    return button;
+                };
+                addbutton(_("&Open..."), [&] {
+                    auto filename = ::wxFileSelector(
+                        _("Please select the Lobster script to open:"), ScriptDir(), "", "lobster",
+                        _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
+                        wxFD_OPEN | wxFD_FILE_MUST_EXIST, &dlg);
+                    if (!filename.IsEmpty()) { openscript(filename); }
+                });
+                openfrommenu = addbutton(_("Open from &Menu..."), [&] {
+                    wxSingleChoiceDialog choice(&dlg, _("Please select the script to open:"),
+                                                _("Open from Menu"), sys->scripts);
+                    if (choice.ShowModal() == wxID_OK && choice.GetSelection() >= 0) {
+                        openscript(sys->scripts[choice.GetSelection()]);
                     }
-                    break;
-            #endif
-            #ifdef TS_AGENT_SERVER
-                case A_AGENTSERVER:
-                    scriptmenu->Check(A_AGENTSERVER, app->ToggleAgentServer());
-                    SetStatus(app->agent_server ? wxString::Format(_("Agent socket: %s"),
-                                                                   app->agent_server->endpoint_path)
-                                                : _("Agent socket closed"));
-                    break;
-            #endif
+                });
+                addbutton(_("&Save"), [&] { savescript(false); });
+                saveadd = addbutton(_("Save and &Add to Menu"), [&] { savescript(true); });
+                update();
+                buttons->AddStretchSpacer();
+                buttons->Add(dlg.CreateButtonSizer(wxOK | wxCANCEL));
+                sizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+                dlg.FindWindow(wxID_OK)->SetLabel(_("&Run"));
+                // At least as wide as the buttons, which are wider in some languages.
+                dlg.SetSizerAndFit(sizer);
+                auto size = dlg.GetSize();
+                size.IncTo(FromDIP(wxSize(760, 480)));
+                dlg.SetSize(size);
+                text.SetFocus();
+                auto run = dlg.ShowModal() == wxID_OK;
+                scriptcode = text.GetValue();
+                if (run && !scriptcode.IsEmpty()) {
+                    RunScript(scriptfile.IsEmpty() ? wxString("code") : scriptfile,
+                              scriptcode.utf8_string());
+                }
+                break;
+            }
+
+            case A_ADDSCRIPT: {
+                wxArrayString filenames;
+                GetFilesFromUser(filenames, this, _("Please select Lobster script file(s):"),
+                                 _("Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"),
+                                 ScriptDir());
+                if (!filenames.IsEmpty()) {
+                    for (auto &filename : filenames) { AddToList(sys->scripts, filename); }
+                    UpdateScriptMenu(scriptmenu);
+                }
+                break;
+            }
+
+            case A_DETSCRIPT:
+                if (RemoveFromList(sys->scripts,
+                                   _("Please select the script you want to remove from the list:"),
+                                   _("Remove script from list..."))) {
+                    UpdateScriptMenu(scriptmenu);
+                }
+                break;
+#endif
+#ifdef TS_AGENT_SERVER
+            case A_AGENTSERVER:
+                scriptmenu->Check(A_AGENTSERVER, app->ToggleAgentServer());
+                SetStatus(app->agent_server ? wxString::Format(_("Agent socket: %s"),
+                                                               app->agent_server->endpoint_path)
+                                            : _("Agent socket closed"));
+                break;
+#endif
 
             case A_OPENTEMPLATE: {
                 wxArrayString filenames;
@@ -1778,10 +1924,9 @@ struct TSFrame : wxFrame {
 
             case A_ADDTEMPLATE: {
                 wxArrayString filenames;
-                GetFilesFromUser(filenames, this,
-                                 _("Please select the TreeSheets file(s) to add as templates:"),
-                                 _("TreeSheets Files (*.cts)|*.cts|All Files (*.*)|*.*"),
-                                 TemplateDir());
+                GetFilesFromUser(
+                    filenames, this, _("Please select the TreeSheets file(s) to add as templates:"),
+                    _("TreeSheets Files (*.cts)|*.cts|All Files (*.*)|*.*"), TemplateDir());
                 for (auto &filename : filenames) { AddToList(sys->templates, filename); }
                 UpdateTemplateMenu();
                 break;
@@ -1807,9 +1952,9 @@ struct TSFrame : wxFrame {
                 break;
 
             case A_DEFAULTMAXCOLWIDTH: {
-                int w = wxGetNumberFromUser(_("Please enter the default column width:"),
-                                            _("Width"), _("Default column width"),
-                                            sys->defaultmaxcolwidth, 1, 1000, sys->frame);
+                int w = wxGetNumberFromUser(_("Please enter the default column width:"), _("Width"),
+                                            _("Default column width"), sys->defaultmaxcolwidth, 1,
+                                            1000, sys->frame);
                 if (w > 0) { sys->cfg->Write("defaultmaxcolwidth", sys->defaultmaxcolwidth = w); }
                 break;
             }
@@ -1893,32 +2038,37 @@ struct TSFrame : wxFrame {
                 if (IsFullScreen()) { SetStatus(_("Press F11 to exit fullscreen mode.")); }
                 break;
             case wxID_FIND:
-                if (filter != nullptr) {
+            case wxID_REPLACE:
+                if (!sys->showtoolbar) {
+                    canvas->SetFocus();
+                    auto &editor = canvas->doc->vim;
+                    editor.Finish();
+                    editor.External();
+                    editor.StartPrompt(ce.GetId() == wxID_FIND ? "/" : ":s/");
+                    ShowMode(canvas->doc.get());
+                } else if (ce.GetId() == wxID_REPLACE) {
+                    if (replaces != nullptr) {
+                        replaces->SetFocus();
+                        replaces->SetSelection(0, 1000);
+                    } else {
+                        SetStatus(_("Please enable (Options -> Show Toolbar) to use replace."));
+                    }
+                } else if (filter != nullptr) {
                     filter->SetFocus();
                     filter->SetSelection(0, 1000);
                 } else {
                     SetStatus(_("Please enable (Options -> Show Toolbar) to use search."));
                 }
                 break;
-            case A_RESTRICTVIEW:
-                Toggle("restrictview", sys->restrictview);
-                break;
+            case A_RESTRICTVIEW: Toggle("restrictview", sys->restrictview); break;
             case A_FLATCOPY: Toggle("flatcopy", sys->flatcopy); break;
-            case wxID_REPLACE:
-                if (replaces != nullptr) {
-                    replaces->SetFocus();
-                    replaces->SetSelection(0, 1000);
-                } else {
-                    SetStatus(_("Please enable (Options -> Show Toolbar) to use replace."));
-                }
-                break;
-            #ifdef __WXMAC__
-                case wxID_OSX_HIDE: Iconize(true); break;
-                case wxID_OSX_HIDEOTHERS: SetStatus("NOT IMPLEMENTED"); break;
-                case wxID_OSX_SHOWALL: Iconize(false); break;
-                case wxID_ABOUT: canvas->doc->Action(wxID_ABOUT); break;
-                case wxID_PREFERENCES: canvas->doc->Action(wxID_SELECT_FONT); break;
-            #endif
+#ifdef __WXMAC__
+            case wxID_OSX_HIDE: Iconize(true); break;
+            case wxID_OSX_HIDEOTHERS: SetStatus("NOT IMPLEMENTED"); break;
+            case wxID_OSX_SHOWALL: Iconize(false); break;
+            case wxID_ABOUT: canvas->doc->Action(wxID_ABOUT); break;
+            case wxID_PREFERENCES: canvas->doc->Action(wxID_SELECT_FONT); break;
+#endif
             case wxID_EXIT:
                 fromclosebox = false;
                 Close();
@@ -1928,19 +2078,19 @@ struct TSFrame : wxFrame {
                 break;  // canvas dangling pointer on return
             default: {
                 auto id = ce.GetId();
-                #ifdef ENABLE_LOBSTER
-                    const int tagsend = A_SCRIPT;
-                #else
-                    const int tagsend = A_TEMPLATE;
-                #endif
+#ifdef ENABLE_LOBSTER
+                const int tagsend = A_SCRIPT;
+#else
+                const int tagsend = A_TEMPLATE;
+#endif
                 if (id >= wxID_FILE1 && id <= wxID_FILE9) {
                     SetStatus(sys->Open(filehistory.GetHistoryFile(id - wxID_FILE1)));
                 } else if (id >= A_TAGSET && id < tagsend) {
                     SetStatus(canvas->doc->TagSet(id - A_TAGSET));
-                #ifdef ENABLE_LOBSTER
+#ifdef ENABLE_LOBSTER
                 } else if (id >= A_SCRIPT && id < A_TEMPLATE) {
                     RunScript(sys->scripts[id - A_SCRIPT]);
-                #endif
+#endif
                 } else if (id >= A_TEMPLATE && id < A_MAXACTION) {
                     sys->Open(sys->templates[id - A_TEMPLATE], true);
                 } else {
@@ -1948,6 +2098,7 @@ struct TSFrame : wxFrame {
                     auto recursive = wxDynamicCast(ce.GetEventObject(), wxAuiToolBar) &&
                                      wxGetKeyState(WXK_SHIFT);
                     SetStatus(canvas->doc->Action(id, recursive));
+                    canvas->doc->vim.External();
                 }
                 // Actions such as cursor movement or select all change the text selection.
                 if (auto *tab = GetCurrentTab()) { UpdateAmountStatus(tab->doc->selected); }
@@ -1957,14 +2108,18 @@ struct TSFrame : wxFrame {
     }
 
     // Shows the per document settings of the current document.
-    void OnMenuOpen(wxMenuEvent &me) {
+    void UpdateDocumentMenu() {
         if (auto *canvas = GetCurrentTab()) {
             auto *menubar = GetMenuBar();
             menubar->Check(A_AUTOEXPORT_HTML_NONE + canvas->doc->autohtmlexport, true);
-            #ifdef ENABLE_WXPDFDOC
-                menubar->Check(A_AUTOEXPORT_PDF, canvas->doc->autopdfexport);
-            #endif
+#ifdef ENABLE_WXPDFDOC
+            menubar->Check(A_AUTOEXPORT_PDF, canvas->doc->autopdfexport);
+#endif
         }
+    }
+
+    void OnMenuOpen(wxMenuEvent &me) {
+        UpdateDocumentMenu();
         me.Skip();
     }
 
@@ -2088,19 +2243,17 @@ struct TSFrame : wxFrame {
     void OnIconize(wxIconizeEvent &me) {
         if (me.IsIconized()) {
             if (sys->savedismiss) { sys->SaveModified(); }
-            #ifndef __WXMAC__
+#ifndef __WXMAC__
             if (sys->totray) {
                 taskbaricon.SetIcon(icon, "TreeSheets");
                 Show(false);
                 Iconize();
             }
-            #endif
+#endif
         } else {
-            #ifdef __WXGTK__
-            if (sys->totray) {
-                Show(true);
-            }
-            #endif
+#ifdef __WXGTK__
+            if (sys->totray) { Show(true); }
+#endif
             if (TSCanvas *canvas = GetCurrentTab()) { canvas->SetFocus(); }
         }
     }
@@ -2123,9 +2276,9 @@ struct TSFrame : wxFrame {
             return;
         }
         sys->RememberOpenFiles();
-        #ifdef ENABLE_LOBSTER
-            sys->WriteList("script", sys->scripts);
-        #endif
+#ifdef ENABLE_LOBSTER
+        sys->WriteList("script", sys->scripts);
+#endif
         sys->WriteList("template", sys->templates);
         if (sys->savedismiss) { sys->SaveModified(); }
         if (ce.CanVeto()) {
@@ -2199,7 +2352,8 @@ struct TSFrame : wxFrame {
                     // for now, we leave this code active, and guard it with
                     // watcherwaitingforuser
                     auto message = wxString::Format(
-                        _("%s\nhas been modified on disk by another program / computer:\nWould you like to discard your changes and re-load from disk?"),
+                        _("%s\nhas been modified on disk by another program / computer:\nWould you "
+                          "like to discard your changes and re-load from disk?"),
                         doc->filename);
                     watcherwaitingforuser = true;
                     int res = wxMessageBox(message, _("File modification conflict!"),
@@ -2215,7 +2369,8 @@ struct TSFrame : wxFrame {
                     sys->PurgeUnusedImages();
                     ::wxRemoveFile(treesheets::System::TmpName(modfile));
                     SetStatus(
-                        _("File has been re-loaded because of modifications of another program / computer"));
+                        _("File has been re-loaded because of modifications of another program / "
+                          "computer"));
                 }
                 return;
             }
@@ -2256,9 +2411,9 @@ struct TSFrame : wxFrame {
             Iconize();
             return;
         }
-        #ifdef __WXMAC__
-            ActivateMacApp();
-        #endif
+#ifdef __WXMAC__
+        ActivateMacApp();
+#endif
         if (IsIconized()) {
             DeIconize();
         } else {
@@ -2267,23 +2422,23 @@ struct TSFrame : wxFrame {
     }
 
     void UpdateGlobalKey() {
-        #if wxUSE_HOTKEY
-            if (globalkeyregistered) { UnregisterHotKey(0); }
-            globalkeyregistered = false;
-            if (!sys->globalkey) { return; }
-            wxAcceleratorEntry key;
-            if (!key.FromString(sys->globalkeyname) ||
-                !(globalkeyregistered = RegisterHotKey(
-                      0,
-                      (key.GetFlags() & wxACCEL_ALT ? wxMOD_ALT : 0) |
-                          (key.GetFlags() & wxACCEL_CTRL ? wxMOD_CONTROL : 0) |
-                          (key.GetFlags() & wxACCEL_RAW_CTRL ? wxMOD_RAW_CONTROL : 0) |
-                          (key.GetFlags() & wxACCEL_SHIFT ? wxMOD_SHIFT : 0),
-                      key.GetKeyCode()))) {
-                SetStatus(wxString::Format(_("Could not register the shortcut %s."),
-                                           sys->globalkeyname));
-            }
-        #endif
+#if wxUSE_HOTKEY
+        if (globalkeyregistered) { UnregisterHotKey(0); }
+        globalkeyregistered = false;
+        if (!sys->globalkey) { return; }
+        wxAcceleratorEntry key;
+        if (!key.FromString(sys->globalkeyname) ||
+            !(globalkeyregistered =
+                  RegisterHotKey(0,
+                                 (key.GetFlags() & wxACCEL_ALT ? wxMOD_ALT : 0) |
+                                     (key.GetFlags() & wxACCEL_CTRL ? wxMOD_CONTROL : 0) |
+                                     (key.GetFlags() & wxACCEL_RAW_CTRL ? wxMOD_RAW_CONTROL : 0) |
+                                     (key.GetFlags() & wxACCEL_SHIFT ? wxMOD_SHIFT : 0),
+                                 key.GetKeyCode()))) {
+            SetStatus(
+                wxString::Format(_("Could not register the shortcut %s."), sys->globalkeyname));
+        }
+#endif
     }
 
     void DeIconize() {
@@ -2366,21 +2521,27 @@ struct TSFrame : wxFrame {
     }
 
     void SetDPIAwareStatusWidths() {
-        int statusbarfieldwidths[] = {-1, FromDIP(300), FromDIP(120), FromDIP(100), FromDIP(150)};
-        SetStatusWidths(5, statusbarfieldwidths);
+        const bool wide = !prompting && !hinting && GetClientSize().x >= FromDIP(960);
+        int statusbarfieldwidths[] = {-1,
+                                      wide ? FromDIP(250) : 0,
+                                      wide ? FromDIP(100) : 0,
+                                      wide ? FromDIP(90) : 0,
+                                      wide ? FromDIP(120) : 0,
+                                      prompting ? 0 : FromDIP(215)};
+        SetStatusWidths(6, statusbarfieldwidths);
     }
 
     void SetFileAssoc(const wxString &exename) {
-        #ifdef WIN32
+#ifdef WIN32
         SetRegistryKey("HKEY_CURRENT_USER\\Software\\Classes\\.cts", "TreeSheets");
         SetRegistryKey("HKEY_CURRENT_USER\\Software\\Classes\\TreeSheets", "TreeSheets file");
         SetRegistryKey("HKEY_CURRENT_USER\\Software\\Classes\\TreeSheets\\Shell\\Open\\Command",
                        "\"" + exename + "\" \"%1\"");
         SetRegistryKey("HKEY_CURRENT_USER\\Software\\Classes\\TreeSheets\\DefaultIcon",
                        "\"" + exename + "\",0");
-        #else
-        // TODO: do something similar for mac/kde/gnome?
-        #endif
+#else
+// TODO: do something similar for mac/kde/gnome?
+#endif
     }
 
     void SetPageTitle(const wxString &filename, const wxString &mods, int page = -1) {
@@ -2395,13 +2556,47 @@ struct TSFrame : wxFrame {
             (filename.empty() ? wxString(_("<unnamed>")) : wxFileName(filename).GetName()) + mods);
     }
 
-    #ifdef WIN32
+#ifdef WIN32
     void SetRegistryKey(const wxString &key, wxString value) {
         wxRegKey registrykey(key);
         registrykey.Create();
         registrykey.SetValue("", value);
     }
-    #endif
+#endif
+
+    void ShowMode(Document *doc) {
+        auto *bar = GetStatusBar();
+        if (!bar) { return; }
+        bool pending = !doc->vim.pending.empty() || doc->vim.insertingreg ||
+                       (doc->vim.Selecting() && !doc->selected.TextEdit());
+        if (prompting != !doc->vim.prompt.empty() || hinting != pending) {
+            hinting = pending;
+            prompting = !doc->vim.prompt.empty();
+            SetDPIAwareStatusWidths();
+            if (bar->Show(prompting || (sys->showstatusbar && !IsFullScreen()))) {
+                SendSizeEvent();
+            }
+        }
+        auto mode = doc->vim.Status();
+        if (prompting) {
+            int width = max(1, bar->GetSize().x - FromDIP(30));
+            auto caret = doc->vim.caret;
+            if (bar->GetTextExtent(mode.Left(caret + 1)).x > width) {
+                auto chars = max(1, width / max(1, bar->GetCharWidth() * 2));
+                mode = mode.Left(1) + mode.Mid(max(1, caret - chars));
+            }
+            if (bar->GetStatusText(0) != mode) { SetStatusText(mode); }
+            mode.clear();
+        } else if (doc->selected.grid) {
+            auto &s = doc->selected;
+            bool lead = doc->vim.Selecting() && !s.TextEdit();
+            mode << "  " << (lead ? doc->vim.y : s.y) + 1 << ":" << (lead ? doc->vim.x : s.x) + 1;
+            if (s.TextEdit()) {
+                mode << "  " << (doc->vim.Selecting() ? doc->vim.x : s.cursor) + 1;
+            }
+        }
+        if (bar->GetStatusText(5) != mode) { SetStatusText(mode, 5); }
+    }
 
     void SetStatus(const wxString &message) {
         if (GetStatusBar() != nullptr && !message.IsEmpty()) { SetStatusText(message, 0); }
@@ -2451,13 +2646,14 @@ struct TSFrame : wxFrame {
                     }
                 }
                 auto range = [](int lo, int hi) {
-                    return lo == hi ? wxString::Format("%d", lo) : wxString::Format("%d-%d", lo, hi);
+                    return lo == hi ? wxString::Format("%d", lo)
+                                    : wxString::Format("%d-%d", lo, hi);
                 };
                 SetStatusText(wxString::Format(_("Size %s"), range(minsize, maxsize)), 3);
                 SetStatusText(wxString::Format(_("Width %s"), range(minwidth, maxwidth)), 2);
-                SetStatusText(
-                    wxString::Format(_("Edited %s %s"), lastedit.FormatDate(), lastedit.FormatTime()),
-                    1);
+                SetStatusText(wxString::Format(_("Edited %s %s"), lastedit.FormatDate(),
+                                               lastedit.FormatTime()),
+                              1);
             } else {
                 for (int field : {1, 2, 3}) { SetStatusText("", field); }
             }
@@ -2490,8 +2686,7 @@ struct TSFrame : wxFrame {
 
     // The folder of the most recently added template.
     wxString TemplateDir() const {
-        return sys->templates.IsEmpty() ? wxString()
-                                        : wxFileName(sys->templates.Last()).GetPath();
+        return sys->templates.IsEmpty() ? wxString() : wxFileName(sys->templates.Last()).GetPath();
     }
 
     void UpdateTemplateMenu() {
@@ -2513,48 +2708,49 @@ struct TSFrame : wxFrame {
         }
     }
 
-    #ifdef ENABLE_LOBSTER
-        // If code is non-empty it is run, and filename only labels its errors.
-        void RunScript(const wxString &filename, std::string_view code = {}) {
-            auto message = tssi.ScriptRun(filename.c_str(), code);
-            message.erase(std::remove(message.begin(), message.end(), '\n'), message.end());
-            SetStatus(wxString(message));
-        }
+#ifdef ENABLE_LOBSTER
+    // If code is non-empty it is run, and filename only labels its errors.
+    void RunScript(const wxString &filename, std::string_view code = {}) {
+        auto message = tssi.ScriptRun(filename.c_str(), code);
+        message.erase(std::remove(message.begin(), message.end(), '\n'), message.end());
+        SetStatus(wxString(message));
+    }
 
-        // The folder of the most recently added script, or else the bundled scripts.
-        wxString ScriptDir() {
-            wxString path;
-            if (!sys->scripts.IsEmpty()) { path = wxFileName(sys->scripts.Last()).GetPath(); }
-            if (path.IsEmpty() || !wxDirExists(path)) {
-                path = app->GetDataPath("scripts/");
-                if (!wxDirExists(path)) path.Clear();
-            }
-            return path;
+    // The folder of the most recently added script, or else the bundled scripts.
+    wxString ScriptDir() {
+        wxString path;
+        if (!sys->scripts.IsEmpty()) { path = wxFileName(sys->scripts.Last()).GetPath(); }
+        if (path.IsEmpty() || !wxDirExists(path)) {
+            path = app->GetDataPath("scripts/");
+            if (!wxDirExists(path)) path.Clear();
         }
+        return path;
+    }
 
-        void UpdateScriptMenu(wxMenu *menu) {
-            if (!menu) return;
-            while (menu->GetMenuItemCount() > 0) { menu->Destroy(menu->FindItemByPosition(0)); }
-            MyAppend(menu, A_RUNSCRIPT, _("&Run File..."),
-                     _("Run a Lobster script without adding it to the menu"));
-            MyAppend(menu, A_RUNSCRIPTCODE, _("Run &Code..."),
-                     _("Paste or type Lobster code and run it"));
-            MyAppend(menu, A_ADDSCRIPT, _("&Add to Menu...") + "\tCTRL+ALT+L",
-                     _("Add Lobster scripts to the menu"));
-            MyAppend(menu, A_DETSCRIPT, _("Re&move from Menu...") + "\tCTRL+SHIFT+ALT+L",
-                     _("Remove script from list in the menu"));
-            #ifdef TS_AGENT_SERVER
-                MyAppend(menu, A_AGENTSERVER, _("A&gent Socket"),
-                         _("Let AI agents run Lobster scripts on the open document through a "
-                           "local socket"),
-                         wxITEM_CHECK);
-                menu->Check(A_AGENTSERVER, app->agent_server != nullptr);
-            #endif
-            if (!sys->scripts.IsEmpty()) { menu->AppendSeparator(); }
-            for (size_t i = 0; i < sys->scripts.GetCount(); ++i) {
-                MyAppend(menu, A_SCRIPT + static_cast<int>(i),
-                         wxString::Format("%s\tCTRL+ALT+%zu", wxFileName(sys->scripts[i]).GetFullName(), i + 1));
-            }
-        }
+    void UpdateScriptMenu(wxMenu *menu) {
+        if (!menu) return;
+        while (menu->GetMenuItemCount() > 0) { menu->Destroy(menu->FindItemByPosition(0)); }
+        MyAppend(menu, A_RUNSCRIPT, _("&Run File..."),
+                 _("Run a Lobster script without adding it to the menu"));
+        MyAppend(menu, A_RUNSCRIPTCODE, _("Run &Code..."),
+                 _("Paste or type Lobster code and run it"));
+        MyAppend(menu, A_ADDSCRIPT, _("&Add to Menu...") + "\tCTRL+ALT+L",
+                 _("Add Lobster scripts to the menu"));
+        MyAppend(menu, A_DETSCRIPT, _("Re&move from Menu...") + "\tCTRL+SHIFT+ALT+L",
+                 _("Remove script from list in the menu"));
+    #ifdef TS_AGENT_SERVER
+        MyAppend(menu, A_AGENTSERVER, _("A&gent Socket"),
+                 _("Let AI agents run Lobster scripts on the open document through a "
+                   "local socket"),
+                 wxITEM_CHECK);
+        menu->Check(A_AGENTSERVER, app->agent_server != nullptr);
     #endif
+        if (!sys->scripts.IsEmpty()) { menu->AppendSeparator(); }
+        for (size_t i = 0; i < sys->scripts.GetCount(); ++i) {
+            MyAppend(menu, A_SCRIPT + static_cast<int>(i),
+                     wxString::Format("%s\tCTRL+ALT+%zu", wxFileName(sys->scripts[i]).GetFullName(),
+                                      i + 1));
+        }
+    }
+#endif
 };

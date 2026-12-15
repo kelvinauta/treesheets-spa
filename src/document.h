@@ -38,11 +38,11 @@ struct CursorPosCache {
     int relsize {INT_MIN};
     int maxcolwidth {-1};
     int align {-1};
-    int alignwidth {-1};  // Cell::TextAlignWidth(), which aligned text depends on
+    int alignwidth {-1};   // Cell::TextAlignWidth(), which aligned text depends on
     bool leading {false};  // drawn before the character at the cursor, see Selection
     bool found {false};
     int localdx {0};  // horizontal offset from the cell's own origin
-    int line {0};      // which wrapped line the cursor is on
+    int line {0};     // which wrapped line the cursor is on
 };
 
 // Every field Cell::Reset() zeroes out. Document::Key()'s fast path (see
@@ -98,6 +98,7 @@ struct Document {
     wxRect hovershade;
     wxRect hoverline;  // Likewise, the dashed line through the grid of a hovered border.
     Selection selected;
+    Vim vim {*this, selected};
     Selection begindrag;
     // The multi-cell selection that a ctrl(+shift)+click inside it changed, which the double-click
     // it may start folds as a whole.
@@ -111,7 +112,7 @@ struct Document {
     vector<Selection> multisel;
     Selection multiselanchor;
     Selection ctrlclickfrom;  // the selection before the ctrl+click
-    int undogroup {0};  // see ForEachSelection()
+    int undogroup {0};        // see ForEachSelection()
     int scrollx {0};
     int scrolly {0};
     int maxx {0};
@@ -127,7 +128,7 @@ struct Document {
     int anchory {0};
     int layoutxs {0};
     int layoutys {0};
-    int layouts {0};  // how often Layout() laid out cells, see RefreshSelect()
+    int layouts {0};           // how often Layout() laid out cells, see RefreshSelect()
     bool layoutstale {false};  // laid out once its tab is shown, see TSFrame::TabsReset()
     int hierarchysize {0};
     int fgutter {6};
@@ -170,10 +171,10 @@ struct Document {
     // The copy of the document that ExportHTMLInBackground() exports, and the thread doing it.
     unique_ptr<Document> htmlexport;
     std::thread htmlexportthread;
-    #ifdef ENABLE_WXPDFDOC
-        // Writes the PDF of ExportPDFInBackground(). One for all documents, see DrawPDF().
-        static inline std::thread pdfexportthread;
-    #endif
+#ifdef ENABLE_WXPDFDOC
+    // Writes the PDF of ExportPDFInBackground(). One for all documents, see DrawPDF().
+    static inline std::thread pdfexportthread;
+#endif
     wxDataObjectComposite *dndobjc {new wxDataObjectComposite()};
     wxTextDataObject *dndobjt {new wxTextDataObject()};
     wxBitmapDataObject *dndobji {new wxBitmapDataObject()};
@@ -220,15 +221,15 @@ struct Document {
     set<wxString> filtertags;
     vector<Cell *> itercells;
 
-    #define loopcellsin(par, c) \
-        CollectCells(par);      \
-        loopv(_i, itercells) for (auto c = itercells[_i]; c; c = nullptr)
-    #define loopallcells(c)     \
-        CollectCells(root.get()); \
-        for (auto c : itercells)
-    #define loopallcellssel(c, rec) \
-        CollectCellsSel(rec);     \
-        for (auto c : itercells)
+#define loopcellsin(par, c) \
+    CollectCells(par);      \
+    loopv(_i, itercells) for (auto c = itercells[_i]; c; c = nullptr)
+#define loopallcells(c)       \
+    CollectCells(root.get()); \
+    for (auto c : itercells)
+#define loopallcellssel(c, rec) \
+    CollectCellsSel(rec);       \
+    for (auto c : itercells)
 
     Document() : pageSetupData(printData) {
         ResetFont();
@@ -259,7 +260,8 @@ struct Document {
         sys->frame->UpdateStatus(selected, true);
     }
 
-    void InitWith(unique_ptr<Cell> root, const wxString &filename, Cell *initialselected, int xsize, int ysize) {
+    void InitWith(unique_ptr<Cell> root, const wxString &filename, Cell *initialselected, int xsize,
+                  int ysize) {
         this->root = std::move(root);
         InitCellSelect(initialselected, xsize, ysize);
         ChangeFileName(filename, false);
@@ -288,10 +290,10 @@ struct Document {
         FinishSave();
         Cell *ocs = nullptr;
         if (selected.xs != 0 || selected.ys != 0) {
-            ocs = selected.grid->C(
-                selected.x != selected.grid->xs ? selected.x : selected.x - 1,
-                selected.y != selected.grid->ys ? selected.y : selected.y - 1)
-            .get();
+            ocs = selected.grid
+                      ->C(selected.x != selected.grid->xs ? selected.x : selected.x - 1,
+                          selected.y != selected.grid->ys ? selected.y : selected.y - 1)
+                      .get();
         }
         auto start_saving_time = wxGetLocalTimeMillis();
 
@@ -374,12 +376,12 @@ struct Document {
                     ? A_EXPHTMLTE
                     : A_EXPHTMLT);
         }
-        #ifdef ENABLE_WXPDFDOC
-            if (autopdfexport) {
-                ExportPDFInBackground(treesheets::System::ExtName(filename, ".pdf"));
-                canvas->Refresh();
-            }
-        #endif
+#ifdef ENABLE_WXPDFDOC
+        if (autopdfexport) {
+            ExportPDFInBackground(treesheets::System::ExtName(filename, ".pdf"));
+            canvas->Refresh();
+        }
+#endif
         UpdateFileName(page);
         return wxString::Format(_("Saved %s successfully (in %lld milliseconds)."), filename,
                                 end_saving_time - start_saving_time);
@@ -581,26 +583,25 @@ struct Document {
             }
             return;
         }
-        #ifdef __WXMSW__
-            // A GDI DC can't blend. Draw with GDI+ on its HDC instead, in device coordinates:
-            // wx keeps the DC's origin and scale to itself rather than in the HDC.
-            if (unique_ptr<wxGraphicsContext> gc(
-                    wxGraphicsContext::CreateFromNativeHDC(dc.GetHDC()));
-                gc) {
-                auto x0 = dc.LogicalToDeviceX(r.x);
-                auto y0 = dc.LogicalToDeviceY(r.y);
-                gc->SetPen(*wxTRANSPARENT_PEN);
-                gc->SetBrush(wxBrush(color));
-                auto w = dc.LogicalToDeviceX(r.x + r.width) - x0;
-                auto h = dc.LogicalToDeviceY(r.y + r.height) - y0;
-                if (circle) {
-                    gc->DrawEllipse(x0, y0, w, h);
-                } else {
-                    gc->DrawRectangle(x0, y0, w, h);
-                }
-                return;
+#ifdef __WXMSW__
+        // A GDI DC can't blend. Draw with GDI+ on its HDC instead, in device coordinates:
+        // wx keeps the DC's origin and scale to itself rather than in the HDC.
+        if (unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::CreateFromNativeHDC(dc.GetHDC()));
+            gc) {
+            auto x0 = dc.LogicalToDeviceX(r.x);
+            auto y0 = dc.LogicalToDeviceY(r.y);
+            gc->SetPen(*wxTRANSPARENT_PEN);
+            gc->SetBrush(wxBrush(color));
+            auto w = dc.LogicalToDeviceX(r.x + r.width) - x0;
+            auto h = dc.LogicalToDeviceY(r.y + r.height) - y0;
+            if (circle) {
+                gc->DrawEllipse(x0, y0, w, h);
+            } else {
+                gc->DrawRectangle(x0, y0, w, h);
             }
-        #endif
+            return;
+        }
+#endif
         // No alpha at all: XOR a dark gray, like TreeSheets used to.
         dc.SetLogicalFunction(wxXOR);
         dc.SetPen(*wxTRANSPARENT_PEN);
@@ -627,11 +628,25 @@ struct Document {
             // A selection larger than the view can't be shown whole. Show the corner that
             // shift+cursor keys extend it at instead, so the view follows its growing edge.
             if (!selected.Thin() && (r.width > cw || r.height > ch)) {
-                Selection lead(selected.grid,
-                               selected.firstdx > 0 ? selected.x + selected.xs - 1 : selected.x,
-                               selected.firstdy > 0 ? selected.y + selected.ys - 1 : selected.y,
-                               1, 1);
+                Selection lead(
+                    selected.grid, selected.firstdx > 0 ? selected.x + selected.xs - 1 : selected.x,
+                    selected.firstdy > 0 ? selected.y + selected.ys - 1 : selected.y, 1, 1);
+                if (vim.Selecting() && !selected.TextEdit() && vim.x >= selected.x &&
+                    vim.x < selected.x + selected.xs && vim.y >= selected.y &&
+                    vim.y < selected.y + selected.ys) {
+                    lead.x = vim.x;
+                    lead.y = vim.y;
+                }
                 wxRect lr = selected.grid->GetRect(this, lead);
+                if (selected.TextEdit() && selected.MaxCursor()) {
+                    auto pos =
+                        min(vim.Selecting() ? vim.x : selected.cursor, selected.MaxCursor() - 1);
+                    wxInfoDC dc(canvas);
+                    ResetFont(dc);
+                    selected.GetCell()->text.ForEachRangeRect(
+                        this, dc, pos, pos + 1, selected.grid->colwidths[selected.x],
+                        [&](int x, int y, int w, int h) { lr = wxRect(x, y, w, h).Inflate(6); });
+                }
                 if (r.width > cw) {
                     r.x = lr.x;
                     r.width = lr.width;
@@ -1028,6 +1043,7 @@ struct Document {
         multisel.clear();
         undogroup = 1;
         for (auto &s : extra) {
+            if (s.grid == primary.grid && s.IsInside(primary)) { continue; }
             selected = s;
             f();
         }
@@ -1118,9 +1134,7 @@ struct Document {
     // and as indented text otherwise.
     wxString CopyText() {
         auto tree = selected.TextEdit();
-        if (!tree && !sys->flatcopy) {
-            loopallcellssel(c, false) tree = tree || c->grid;
-        }
+        if (!tree && !sys->flatcopy) { loopallcellssel(c, false) tree = tree || c->grid; }
         return selected.grid->ConvertToText(selected, 0, tree ? A_EXPTEXT : A_EXPTSV, this, false,
                                             currentdrawroot, sys->flatcopy);
     }
@@ -1264,11 +1278,11 @@ struct Document {
     static wxString NoSel() { return _("This operation requires a selection."); }
     // Shows a file of the documentation in the browser.
     static void BrowseFile(const wxString &path) {
-        #ifdef __WXMAC__
-            wxLaunchDefaultBrowser("file://" + path);
-        #else
-            wxLaunchDefaultBrowser(path);
-        #endif
+#ifdef __WXMAC__
+        wxLaunchDefaultBrowser("file://" + path);
+#else
+        wxLaunchDefaultBrowser(path);
+#endif
     }
     // Opens file f, relative to the document, in the application for its type.
     bool OpenFile(const wxString &f) const {
@@ -1627,9 +1641,7 @@ struct Document {
 
         double xscale = clientx / static_cast<double>(layoutxs);
         double yscale = clienty / static_cast<double>(layoutys);
-        currentviewscale = scaledviewingmode 
-                            ? std::clamp(std::min(xscale, yscale), 1.0, 5.0)
-                            : 1.0;
+        currentviewscale = scaledviewingmode ? std::clamp(std::min(xscale, yscale), 1.0, 5.0) : 1.0;
 
         canvas->SetVirtualSize(layoutxs * currentviewscale, layoutys * currentviewscale);
     }
@@ -1701,10 +1713,9 @@ struct Document {
             if (!updatebox.IsEmpty()) {
                 partial = !updatebox.Contains(canvas->GetClientRect());
                 int ux0 = 0, uy0 = 0, ux1 = 0, uy1 = 0;
-                canvas->CalcUnscrolledPosition(updatebox.GetLeft(), updatebox.GetTop(), &ux0,
-                                                &uy0);
+                canvas->CalcUnscrolledPosition(updatebox.GetLeft(), updatebox.GetTop(), &ux0, &uy0);
                 canvas->CalcUnscrolledPosition(updatebox.GetRight() + 1, updatebox.GetBottom() + 1,
-                                                &ux1, &uy1);
+                                               &ux1, &uy1);
                 clip.Intersect(wxRect(ux0, uy0, ux1 - ux0, uy1 - uy0));
                 scrollx = max(scrollx, ux0 - centerx);
                 scrolly = max(scrolly, uy0 - centery);
@@ -1732,6 +1743,11 @@ struct Document {
             Cell::DrawNote(dc, hovernote, wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT));
         }
         DrawSelect(dc, selected);
+        if (!vim.preview.IsEmpty()) {
+            dc.SetBrush(*wxTRANSPARENT_BRUSH);
+            dc.SetPen(wxPen(wxColour(sys->searchcolor), 2));
+            dc.DrawRectangle(vim.preview);
+        }
         // While a ctrl+click is held, the selection is already on the cell under the pointer, so
         // the one it came from is drawn as it will be added on release (unless it's a drag).
         auto ctrlheld = canvas->pressedoncanvas && isctrlshiftdrag == 1;
@@ -1778,7 +1794,7 @@ struct Document {
         int textsize = TextSize(depth, relsize);
         if (textsize != lasttextsize || stylebits != laststylebits) {
             auto key = make_pair(textsize, stylebits & (STYLE_BOLD | STYLE_ITALIC | STYLE_FIXED |
-                                                       STYLE_UNDERLINE | STYLE_STRIKETHRU));
+                                                        STYLE_UNDERLINE | STYLE_STRIKETHRU));
             auto it = fontcache.find(key);
             lastfontcacheheight = nullptr;
             if (usescreenfonts && it != fontcache.end()) {
@@ -1830,9 +1846,8 @@ struct Document {
         if (!usescreenfonts) { return; }
         auto dpi = canvas->GetDPI();
         auto scale = dc.GetContentScaleFactor();
-        if (fontcachedpi != dpi || fontcachescale != scale ||
-            fontcacheface != sys->defaultfont || fontcachefixedface != sys->defaultfixedfont ||
-            fontcachebasesize != g_deftextsize) {
+        if (fontcachedpi != dpi || fontcachescale != scale || fontcacheface != sys->defaultfont ||
+            fontcachefixedface != sys->defaultfixedfont || fontcachebasesize != g_deftextsize) {
             fontcache.clear();
             fontcachedpi = dpi;
             fontcachescale = scale;
@@ -1969,104 +1984,104 @@ struct Document {
         });
     }
 
-    #ifdef ENABLE_WXPDFDOC
-        // Lays out and draws a copy of the document, so that the layout of the view stays as it is
-        // and doesn't have to be redone afterwards. Returns the PDF, to write with WritePDF(), or
-        // nothing.
-        unique_ptr<wxPdfDocument> DrawPDF() {
-            // A PDF being written in the background uses the fonts that all PDFs share.
-            FinishPDFExport();
-            auto shown = std::move(root);
-            root = shown->Clone(nullptr);
-            currentdrawroot = WalkPath(drawpath);
-            auto [hs, lxs, lys] = tuple(hierarchysize, layoutxs, layoutys);
-            while_exporting_pdf = true;
-            auto pdf = [&]() -> unique_ptr<wxPdfDocument> {
-                {
-                    wxPdfDocument measurePdf;
-                    measurePdf.AddPage();
-
-                    {
-                        wxPdfDC measureDC(&measurePdf, 0, 0);
-                        if (!measureDC.StartDoc(wxEmptyString)) { return nullptr; }
-                        currentdrawroot->ResetChildren();
-                        Layout(measureDC);
-                        measureDC.EndDoc();
-                    }
-
-                    maxx = layoutxs;
-                    maxy = layoutys;
-                    scrollx = scrolly = 0;
-                }
-
-                auto pdf = make_unique<wxPdfDocument>(wxPORTRAIT, maxx, maxy, wxT("pt"));
-                pdf->SetTitle(wxEmptyString);
-                pdf->AddPage();
+#ifdef ENABLE_WXPDFDOC
+    // Lays out and draws a copy of the document, so that the layout of the view stays as it is
+    // and doesn't have to be redone afterwards. Returns the PDF, to write with WritePDF(), or
+    // nothing.
+    unique_ptr<wxPdfDocument> DrawPDF() {
+        // A PDF being written in the background uses the fonts that all PDFs share.
+        FinishPDFExport();
+        auto shown = std::move(root);
+        root = shown->Clone(nullptr);
+        currentdrawroot = WalkPath(drawpath);
+        auto [hs, lxs, lys] = tuple(hierarchysize, layoutxs, layoutys);
+        while_exporting_pdf = true;
+        auto pdf = [&]() -> unique_ptr<wxPdfDocument> {
+            {
+                wxPdfDocument measurePdf;
+                measurePdf.AddPage();
 
                 {
-                    wxPdfDC dc(pdf.get(), maxx, maxy);
-                    if (!dc.StartDoc(wxEmptyString)) { return nullptr; }
-                    vector<DrawnLink> links;
-                    drawnlinks = &links;
-                    DrawView(dc);
-                    drawnlinks = nullptr;
-                    // The page is in the points that the view was drawn in.
-                    for (const auto &[r, c, k] : links) {
-                        if (!k->internal) {
-                            pdf->Link(r.x, r.y, r.width, r.height, wxPdfLink(LinkURL(k->target)));
-                            continue;
-                        }
-                        auto *target = FormulaEvaluator::LinkTarget(c, k->target);
-                        if (target == nullptr || !InView(target)) { continue; }
-                        auto link = pdf->AddLink();
-                        pdf->SetLink(link, target->GetY(this));
-                        pdf->Link(r.x, r.y, r.width, r.height, wxPdfLink(link));
-                    }
-                    dc.EndDoc();
+                    wxPdfDC measureDC(&measurePdf, 0, 0);
+                    if (!measureDC.StartDoc(wxEmptyString)) { return nullptr; }
+                    currentdrawroot->ResetChildren();
+                    Layout(measureDC);
+                    measureDC.EndDoc();
                 }
-                return pdf;
-            }();
-            while_exporting_pdf = false;
-            root = std::move(shown);
-            currentdrawroot = WalkPath(drawpath);
-            std::tie(hierarchysize, layoutxs, layoutys) = tuple(hs, lxs, lys);
-            return pdf;
-        }
 
-        // Written next to it first, so that a write that is cut short leaves the last one. Calls
-        // nothing of the GUI, so that ExportPDFInBackground() can run it in another thread.
-        static bool WritePDF(wxPdfDocument &pdf, const wxString &expfilename) {
-            auto newfilename = treesheets::System::NewName(expfilename);
-            if (pdf.SaveAsFile(newfilename) && ::wxRenameFile(newfilename, expfilename, true)) {
-                return true;
+                maxx = layoutxs;
+                maxy = layoutys;
+                scrollx = scrolly = 0;
             }
-            ::wxRemoveFile(newfilename);
-            return false;
-        }
 
-        // Draws the PDF, and writes it in another thread, which takes about a third of the time
-        // of an export, so that saving doesn't wait for that. An error shows in the status bar.
-        void ExportPDFInBackground(const wxString &expfilename) {
-            auto pdf = DrawPDF();
-            pdfexportthread = std::thread([pdf = std::move(pdf), expfilename] {
-                if (pdf && WritePDF(*pdf, expfilename)) { return; }
-                sys->frame->CallAfter([=] {
-                    sys->frame->SetStatus(_("Error exporting to PDF file!") + " " + expfilename);
-                });
-            });
+            auto pdf = make_unique<wxPdfDocument>(wxPORTRAIT, maxx, maxy, wxT("pt"));
+            pdf->SetTitle(wxEmptyString);
+            pdf->AddPage();
+
+            {
+                wxPdfDC dc(pdf.get(), maxx, maxy);
+                if (!dc.StartDoc(wxEmptyString)) { return nullptr; }
+                vector<DrawnLink> links;
+                drawnlinks = &links;
+                DrawView(dc);
+                drawnlinks = nullptr;
+                // The page is in the points that the view was drawn in.
+                for (const auto &[r, c, k] : links) {
+                    if (!k->internal) {
+                        pdf->Link(r.x, r.y, r.width, r.height, wxPdfLink(LinkURL(k->target)));
+                        continue;
+                    }
+                    auto *target = FormulaEvaluator::LinkTarget(c, k->target);
+                    if (target == nullptr || !InView(target)) { continue; }
+                    auto link = pdf->AddLink();
+                    pdf->SetLink(link, target->GetY(this));
+                    pdf->Link(r.x, r.y, r.width, r.height, wxPdfLink(link));
+                }
+                dc.EndDoc();
+            }
+            return pdf;
+        }();
+        while_exporting_pdf = false;
+        root = std::move(shown);
+        currentdrawroot = WalkPath(drawpath);
+        std::tie(hierarchysize, layoutxs, layoutys) = tuple(hs, lxs, lys);
+        return pdf;
+    }
+
+    // Written next to it first, so that a write that is cut short leaves the last one. Calls
+    // nothing of the GUI, so that ExportPDFInBackground() can run it in another thread.
+    static bool WritePDF(wxPdfDocument &pdf, const wxString &expfilename) {
+        auto newfilename = treesheets::System::NewName(expfilename);
+        if (pdf.SaveAsFile(newfilename) && ::wxRenameFile(newfilename, expfilename, true)) {
+            return true;
         }
-    #endif
+        ::wxRemoveFile(newfilename);
+        return false;
+    }
+
+    // Draws the PDF, and writes it in another thread, which takes about a third of the time
+    // of an export, so that saving doesn't wait for that. An error shows in the status bar.
+    void ExportPDFInBackground(const wxString &expfilename) {
+        auto pdf = DrawPDF();
+        pdfexportthread = std::thread([pdf = std::move(pdf), expfilename] {
+            if (pdf && WritePDF(*pdf, expfilename)) { return; }
+            sys->frame->CallAfter([=] {
+                sys->frame->SetStatus(_("Error exporting to PDF file!") + " " + expfilename);
+            });
+        });
+    }
+#endif
 
     // Waits for the write of ExportPDFInBackground() to be done, if one is running.
     static void FinishPDFExport() {
-        #ifdef ENABLE_WXPDFDOC
-            if (pdfexportthread.joinable()) { pdfexportthread.join(); }
-        #endif
+#ifdef ENABLE_WXPDFDOC
+        if (pdfexportthread.joinable()) { pdfexportthread.join(); }
+#endif
     }
 
     template<typename DC> void DrawView(DC &dc) {
-            DrawRectangle(dc, Background(), 0, 0, maxx, maxy);
-            Render(dc);
+        DrawRectangle(dc, Background(), 0, 0, maxx, maxy);
+        Render(dc);
     }
 
     wxBitmap GetSubBitmap(const Selection &sel) {
@@ -2087,13 +2102,13 @@ struct Document {
         auto image =
             (c == currentdrawroot ? bitmap : bitmap.GetSubBitmap(CellRect(c))).ConvertToImage();
         auto type = wxBITMAP_TYPE_PNG;
-        #if wxUSE_LIBWEBP
-            if (wxFileName(filename).GetExt().Lower() == "webp") {
-                // Lossless suits the sharp text and flat colors best, and is still small.
-                image.SetOption(wxIMAGE_OPTION_WEBP_FORMAT, wxWebPImageFormat::Lossless);
-                type = wxBITMAP_TYPE_WEBP;
-            }
-        #endif
+#if wxUSE_LIBWEBP
+        if (wxFileName(filename).GetExt().Lower() == "webp") {
+            // Lossless suits the sharp text and flat colors best, and is still small.
+            image.SetOption(wxIMAGE_OPTION_WEBP_FORMAT, wxWebPImageFormat::Lossless);
+            type = wxBITMAP_TYPE_WEBP;
+        }
+#endif
         return image.SaveFile(filename, type);
     }
 
@@ -2109,14 +2124,14 @@ struct Document {
                 return _("Error exporting to SVG file!");
             }
             canvas->Refresh();
-        } 
-        #ifdef ENABLE_WXPDFDOC
-            else if (action == A_EXPPDF) {
-                auto pdf = DrawPDF();
-                if (!pdf || !WritePDF(*pdf, filename)) { return _("Error exporting to PDF file!"); }
-                canvas->Refresh();
-            }
-        #endif
+        }
+#ifdef ENABLE_WXPDFDOC
+        else if (action == A_EXPPDF) {
+            auto pdf = DrawPDF();
+            if (!pdf || !WritePDF(*pdf, filename)) { return _("Error exporting to PDF file!"); }
+            canvas->Refresh();
+        }
+#endif
         else if (auto error = ExportText(filename, action, exportroot); !error.IsEmpty()) {
             wxMessageBox(error, filename.wx_str(), wxOK, sys->frame);
             return error;
@@ -2191,21 +2206,21 @@ struct Document {
                 case A_EXPHTMLB:
                 case A_EXPHTMLO: {
                     wxString output;
-                    output
-                        << "<!DOCTYPE html>\n"
-                        << "<html>\n<head>\n<style>\n"
-                        << "body { font-family: '" << sys->defaultfont << "', sans-serif; }\n"
-                        << "td { padding: 3px; vertical-align: top; }\n"
-                        << "@media (prefers-color-scheme: dark) {\n"
-                        << "  html { filter: invert(1); }\n"
-                        << "  img { filter: invert(1); }\n"
-                        << "}\n"
-                        << "li { }\n</style>\n"
-                        << "<title>export of TreeSheets file " << Text::htmlify(this->filename)
-                        << "</title>\n<meta charset=\"UTF-8\" />\n"
-                        << "</head>\n<body style=\""
-                        << wxString::Format("background-color: #%06X;", SwapColor(root->cellcolor))
-                        << "\">" << content << "</body>\n</html>\n";
+                    output << "<!DOCTYPE html>\n"
+                           << "<html>\n<head>\n<style>\n"
+                           << "body { font-family: '" << sys->defaultfont << "', sans-serif; }\n"
+                           << "td { padding: 3px; vertical-align: top; }\n"
+                           << "@media (prefers-color-scheme: dark) {\n"
+                           << "  html { filter: invert(1); }\n"
+                           << "  img { filter: invert(1); }\n"
+                           << "}\n"
+                           << "li { }\n</style>\n"
+                           << "<title>export of TreeSheets file " << Text::htmlify(this->filename)
+                           << "</title>\n<meta charset=\"UTF-8\" />\n"
+                           << "</head>\n<body style=\""
+                           << wxString::Format("background-color: #%06X;",
+                                               SwapColor(root->cellcolor))
+                           << "\">" << content << "</body>\n</html>\n";
                     dos.WriteString(output);
                     break;
                 }
@@ -2293,55 +2308,53 @@ struct Document {
                 case WXK_ESCAPE:  // docs say it can be used as a menu accelerator, but it does not
                                   // trigger from there?
                     return Action(A_CANCELEDIT);
-                #ifdef WIN32  // works fine on Linux, not sure OS X
-                case WXK_PAGEDOWN: canvas->CursorScroll(0, g_scrollratecursor); return wxEmptyString;
+#ifdef WIN32  // works fine on Linux, not sure OS X
+                case WXK_PAGEDOWN:
+                    canvas->CursorScroll(0, g_scrollratecursor);
+                    return wxEmptyString;
                 case WXK_PAGEUP: canvas->CursorScroll(0, -g_scrollratecursor); return wxEmptyString;
-                #endif
-                #ifdef __WXGTK__
-                // Due to limitations within GTK, wxGTK does not support specific keycodes 
-                // as accelerator keys for menu items. See wxWidgets documentation for the 
-                // wxMenuItem class in order to obtain more details. This is why we implement 
-                // the missing handling of these accelerator keys in the following section.
-                // Please be aware that the custom implementation has the downside of these
-                // "accelerator keys" being suppressed in the menu items on wxGTK.
-                    case WXK_DELETE: return Action(shift ? A_DELGRID : A_DELETE);
-                    case WXK_LEFT:
-                        return Action(shift ? (ctrl ? A_SCLEFT : A_SLEFT)
-                                            : (ctrl ? A_MLEFT : A_LEFT));
-                    case WXK_RIGHT:
-                        return Action(shift ? (ctrl ? A_SCRIGHT : A_SRIGHT)
-                                            : (ctrl ? A_MRIGHT : A_RIGHT));
-                    case WXK_UP:
-                        if (ctrl && alt && shift) { return Action(A_INCWIDTHNH); }
-                        return Action(shift ? (ctrl ? A_SCUP : A_SUP) : (ctrl ? A_MUP : A_UP));
-                    case WXK_DOWN:
-                        if (ctrl && alt && shift) { return Action(A_DECWIDTHNH); }
-                        return Action(shift ? (ctrl ? A_SCDOWN : A_SDOWN)
-                                            : (ctrl ? A_MDOWN : A_DOWN));
-                    case WXK_HOME:
-                        return Action(shift ? A_SHOME : ctrl ? A_CHOME : A_HOME);
-                    case WXK_END:
-                        return Action(shift ? A_SEND : ctrl ? A_CEND : A_END);
-                    case WXK_TAB:
-                        // CTRL+I (italics) arrives as the same keycode as CTRL+TAB, which
-                        // TSCanvas::OnKeyDown() handles instead.
-                        if (ctrl) { break; }
-                        return Action(shift ? A_PREV : A_NEXT);
-                    case WXK_PAGEUP:
-                        if (ctrl) {
-                            return Action(alt ? A_INCWIDTHNH : shift ? A_INCSIZENH : A_ZOOMIN);
-                        }
-                        if (shift) { return Action(A_INCSIZE); }
-                        if (!alt) { canvas->CursorScroll(0, -g_scrollratecursor); }
-                        return wxEmptyString;
-                    case WXK_PAGEDOWN:
-                        if (ctrl) {
-                            return Action(alt ? A_DECWIDTHNH : shift ? A_DECSIZENH : A_ZOOMOUT);
-                        }
-                        if (shift) { return Action(A_DECSIZE); }
-                        if (!alt) { canvas->CursorScroll(0, g_scrollratecursor); }
-                        return wxEmptyString;
-                #endif
+#endif
+#ifdef __WXGTK__
+                    // Due to limitations within GTK, wxGTK does not support specific keycodes
+                    // as accelerator keys for menu items. See wxWidgets documentation for the
+                    // wxMenuItem class in order to obtain more details. This is why we implement
+                    // the missing handling of these accelerator keys in the following section.
+                    // Please be aware that the custom implementation has the downside of these
+                    // "accelerator keys" being suppressed in the menu items on wxGTK.
+                case WXK_DELETE: return Action(shift ? A_DELGRID : A_DELETE);
+                case WXK_LEFT:
+                    return Action(shift ? (ctrl ? A_SCLEFT : A_SLEFT) : (ctrl ? A_MLEFT : A_LEFT));
+                case WXK_RIGHT:
+                    return Action(shift ? (ctrl ? A_SCRIGHT : A_SRIGHT)
+                                        : (ctrl ? A_MRIGHT : A_RIGHT));
+                case WXK_UP:
+                    if (ctrl && alt && shift) { return Action(A_INCWIDTHNH); }
+                    return Action(shift ? (ctrl ? A_SCUP : A_SUP) : (ctrl ? A_MUP : A_UP));
+                case WXK_DOWN:
+                    if (ctrl && alt && shift) { return Action(A_DECWIDTHNH); }
+                    return Action(shift ? (ctrl ? A_SCDOWN : A_SDOWN) : (ctrl ? A_MDOWN : A_DOWN));
+                case WXK_HOME: return Action(shift ? A_SHOME : ctrl ? A_CHOME : A_HOME);
+                case WXK_END: return Action(shift ? A_SEND : ctrl ? A_CEND : A_END);
+                case WXK_TAB:
+                    // CTRL+I (italics) arrives as the same keycode as CTRL+TAB, which
+                    // TSCanvas::OnKeyDown() handles instead.
+                    if (ctrl) { break; }
+                    return Action(shift ? A_PREV : A_NEXT);
+                case WXK_PAGEUP:
+                    if (ctrl) {
+                        return Action(alt ? A_INCWIDTHNH : shift ? A_INCSIZENH : A_ZOOMIN);
+                    }
+                    if (shift) { return Action(A_INCSIZE); }
+                    if (!alt) { canvas->CursorScroll(0, -g_scrollratecursor); }
+                    return wxEmptyString;
+                case WXK_PAGEDOWN:
+                    if (ctrl) {
+                        return Action(alt ? A_DECWIDTHNH : shift ? A_DECSIZENH : A_ZOOMOUT);
+                    }
+                    if (shift) { return Action(A_DECSIZE); }
+                    if (!alt) { canvas->CursorScroll(0, g_scrollratecursor); }
+                    return wxEmptyString;
+#endif
             }
         } else if (uk >= ' ') {
             if (selected.grid == nullptr) { return NoSel(); }
@@ -2518,11 +2531,11 @@ struct Document {
             case A_AUTOEXPORT_HTML_WITHOUT_IMAGES:
                 SetAutoExport(action - A_AUTOEXPORT_HTML_NONE, autopdfexport);
                 return wxEmptyString;
-            #ifdef ENABLE_WXPDFDOC
-                case A_AUTOEXPORT_PDF:
-                    SetAutoExport(autohtmlexport, !autopdfexport);
-                    return wxEmptyString;
-            #endif
+#ifdef ENABLE_WXPDFDOC
+            case A_AUTOEXPORT_PDF:
+                SetAutoExport(autohtmlexport, !autopdfexport);
+                return wxEmptyString;
+#endif
 
             case A_EXPXML: return Export("xml", "*.xml", _("Choose XML file to write"), action);
             case A_EXPHTMLT:
@@ -2532,16 +2545,16 @@ struct Document {
                 return Export("html", "*.html", _("Choose HTML file to write"), action);
             case A_EXPTEXT: return Export("txt", "*.txt", _("Choose Text file to write"), action);
             case A_EXPIMAGE:
-                #if wxUSE_LIBWEBP
-                    return Export("png", "PNG (*.png)|*.png|WebP (*.webp)|*.webp",
-                                  _("Choose image file to save:"), action);
-                #else
-                    return Export("png", "*.png", _("Choose PNG file to write"), action);
-                #endif
+#if wxUSE_LIBWEBP
+                return Export("png", "PNG (*.png)|*.png|WebP (*.webp)|*.webp",
+                              _("Choose image file to save:"), action);
+#else
+                return Export("png", "*.png", _("Choose PNG file to write"), action);
+#endif
             case A_EXPSVG: return Export("svg", "*.svg", _("Choose SVG file to write"), action);
-            #ifdef ENABLE_WXPDFDOC
-                case A_EXPPDF: return Export("pdf", "*.pdf", _("Choose PDF file to write"), action); 
-            #endif
+#ifdef ENABLE_WXPDFDOC
+            case A_EXPPDF: return Export("pdf", "*.pdf", _("Choose PDF file to write"), action);
+#endif
             case A_EXPCSV: return Export("csv", "*.csv", _("Choose CSV file to write"), action);
             case A_EXPTSV: return Export("tsv", "*.tsv", _("Choose TSV file to write"), action);
 
@@ -2604,16 +2617,16 @@ struct Document {
                 info.SetCopyright("(C) 2026 Wouter van Oortmerssen and Tobias Predel");
                 // The libraries that CMake builds in, see CMakeLists.txt and cmake/*.cmake.
                 wxString libs = wxVERSION_STRING " (wxWindows Library Licence)";
-                #ifdef ENABLE_LOBSTER
-                    libs += "\nLobster (Apache License 2.0)";
-                #endif
-                #ifdef ENABLE_WXPDFDOC
-                    libs += "\nwxPdfDocument (wxWindows Library Licence)";
-                #endif
+#ifdef ENABLE_LOBSTER
+                libs += "\nLobster (Apache License 2.0)";
+#endif
+#ifdef ENABLE_WXPDFDOC
+                libs += "\nwxPdfDocument (wxWindows Library Licence)";
+#endif
                 libs += "\nMonocypher (BSD 2-Clause License)\nlibunibreak (zlib License)";
                 auto desc = wxString::Format(
-                    "%s\n\n%s:\n%s\n\n%s",
-                    _("The Free Form Hierarchical Information Organizer"), _("Uses"), libs,
+                    "%s\n\n%s:\n%s\n\n%s", _("The Free Form Hierarchical Information Organizer"),
+                    _("Uses"), libs,
                     _("Some icons are based on vscode-icons by Microsoft (CC BY 4.0):") +
                         "\nhttps://github.com/microsoft/vscode-icons"
                         "\nhttps://creativecommons.org/licenses/by/4.0/");
@@ -2664,11 +2677,11 @@ struct Document {
                 }
             }
 
-            #ifdef ENABLE_LOBSTER
-                case A_SCRIPTREFERENCE:
-                    BrowseFile(sys->frame->app->GetDocPath("docs/script_reference.html"));
-                    return wxEmptyString;
-            #endif
+#ifdef ENABLE_LOBSTER
+            case A_SCRIPTREFERENCE:
+                BrowseFile(sys->frame->app->GetDocPath("docs/script_reference.html"));
+                return wxEmptyString;
+#endif
 
             case A_ZOOMIN:
                 return Wheel(1, false, true,
@@ -2883,7 +2896,8 @@ struct Document {
                 scaledviewingmode = !scaledviewingmode;
                 UpdateLayout();
                 canvas->Refresh();
-                return scaledviewingmode ? _("Now viewing TreeSheet to fit to the screen exactly, press F12 to return to normal.")
+                return scaledviewingmode ? _("Now viewing TreeSheet to fit to the screen exactly, "
+                                             "press F12 to return to normal.")
                                          : _("1:1 scale restored.");
 
             case A_FILTERRANGE: {
@@ -3087,9 +3101,7 @@ struct Document {
             case wxID_COPY:
             case A_COPYWI:
             case A_COPYCT:
-                if (selected.Thin()) {
-                    return NoThin();
-                }
+                if (selected.Thin()) { return NoThin(); }
                 if (selected.TextEdit()) {
                     if (selected.cursor == selected.cursorend) { return _("No text selected."); }
                 }
@@ -3122,11 +3134,11 @@ struct Document {
                 if (!wxTheClipboard->Open()) { return wxEmptyString; }
                 auto svg = GetSubSVG(selected);
                 auto buf = svg.utf8_str();
-                #ifdef __WXMAC__
-                    auto *svgobj = new wxCustomDataObject(wxDataFormat("public.svg-image"));
-                #else
-                    auto *svgobj = new wxCustomDataObject(wxDataFormat("image/svg+xml"));
-                #endif
+#ifdef __WXMAC__
+                auto *svgobj = new wxCustomDataObject(wxDataFormat("public.svg-image"));
+#else
+                auto *svgobj = new wxCustomDataObject(wxDataFormat("image/svg+xml"));
+#endif
                 svgobj->SetData(buf.length(), buf.data());
                 auto *data = new wxDataObjectComposite();
                 data->Add(svgobj, true);
@@ -3342,10 +3354,10 @@ struct Document {
                     } else if (wxFileDataObject fdo;
                                wxTheClipboard->GetData(fdo) && fdo.GetFilenames().GetCount() > 0) {
                         PasteOrDrop(fdo);
-                    #ifdef __WXMAC__
-                        } else if (auto [img, scale] = GetImageFromMacClipboard(); img.IsOk()) {
-                            PasteOrDrop(img, scale);
-                    #endif
+#ifdef __WXMAC__
+                    } else if (auto [img, scale] = GetImageFromMacClipboard(); img.IsOk()) {
+                        PasteOrDrop(img, scale);
+#endif
                     } else if (wxBitmapDataObject bdo;
                                wxTheClipboard->GetData(bdo) && bdo.GetBitmap().IsOk()) {
                         PasteOrDrop(bdo);
@@ -3565,8 +3577,8 @@ struct Document {
                 for (auto *o : outer) {
                     if (o->grid) {
                         loopcellsin(o, c) if (_i != 0) {
-                            c->text.relsize =
-                                g_deftextsize - g_mintextsize() - (sys->shrinktext ? c->Depth() : 0);
+                            c->text.relsize = g_deftextsize - g_mintextsize() -
+                                              (sys->shrinktext ? c->Depth() : 0);
                         }
                     }
                 }
@@ -3582,7 +3594,7 @@ struct Document {
             case A_UNFOLDALL: {
                 // Toggling folds all of the selected grids, unless they are all folded already.
                 auto fold = action == A_FOLDALL || (action == A_FOLD && AnyUnfoldedInSelection());
-                loopallcellssel(c, action != A_FOLD) if (c->grid) {
+                loopallcellssel(c, action != A_FOLD) if (c->grid && c->grid->folded != fold) {
                     c->AddUndo(this, Selection(), false);
                     c->grid->folded = fold;
                 }
@@ -3635,9 +3647,8 @@ struct Document {
                                         vector<uint8_t>(image.data), image.type);
                     }
                     if (action == A_IMAGESCW && image.pixel_width == 0) { return nullptr; }
-                    auto scale = action == A_IMAGESCW
-                                     ? static_cast<double>(v) / image.pixel_width
-                                     : v / 100.0;
+                    auto scale = action == A_IMAGESCW ? static_cast<double>(v) / image.pixel_width
+                                                      : v / 100.0;
                     return NewImage(image.display_scale, image.RescaledData(scale), image.type);
                 });
                 UpdateLayout();
@@ -4308,7 +4319,7 @@ struct Document {
         }
     }
 
-    #ifdef __WXMAC__
+#ifdef __WXMAC__
     void PasteOrDrop(const wxImage &img, double scale) {
         Cell *cell = selected.ThinExpand(this);
         cell->AddUndo(this);
@@ -4318,12 +4329,13 @@ struct Document {
         SetImageBM(cell, std::move(buffer), ispng ? 'I' : 'J', scale);
         cell->Reset();
     }
-    #endif
+#endif
 
     wxString Sort(bool descending) {
         if (selected.xs != 1 && selected.ys <= 1) {
             return _(
-                "Can't sort: make a 1xN selection to indicate what column to sort on, and what rows to affect");
+                "Can't sort: make a 1xN selection to indicate what column to sort on, and what "
+                "rows to affect");
         }
         selected.grid->cell->AddUndo(this, Selection(), false);
         selected.grid->Sort(selected, descending);
@@ -4369,6 +4381,10 @@ struct Document {
     }
 
     bool LastUndoSameCellTextEdit(Cell *c) {
+        if (undogroup) {
+            return undogroup == 2 && !undolist.empty() && undolist.back()->textedit &&
+                   undolist.back()->cloned_from == reinterpret_cast<uintptr_t>(c);
+        }
         // hacky way to detect word boundaries to stop coalescing, but works, and
         // not a big deal if selected is not actually related to this cell
         return !undolist.empty() && undolist.back()->textedit &&
@@ -4387,6 +4403,7 @@ struct Document {
                  const Selection *scope = nullptr, bool recursive = false) {
         FinishUndo();
         EndFoldPeek();
+        ClearMultiSel();
         formulasdirty = true;
         pendingundoitem = nullptr;  // it may be freed, see AddResizeUndo()
         if (textedit) { textedited = c; }
@@ -4563,7 +4580,7 @@ struct Document {
     void Undo(vector<unique_ptr<UndoItem>> &fromlist, vector<unique_ptr<UndoItem>> &tolist,
               bool redo = false) {
         FinishUndo();
-        for (bool next = true; next; ) {
+        for (bool next = true; next;) {
             UndoEach(fromlist, tolist, redo);
             next = !fromlist.empty() && !tolist.empty() &&
                    fromlist.back()->generation == tolist.back()->generation;
@@ -4581,9 +4598,7 @@ struct Document {
                   bool redo = false) {
         auto beforesel = selected;
         vector<Selection> beforepath;
-        if (beforesel.grid) {
-            CreatePath(beforesel.grid->cell, beforepath);
-        }
+        if (beforesel.grid) { CreatePath(beforesel.grid->cell, beforepath); }
 
         auto ui = std::move(fromlist.back());
         fromlist.pop_back();

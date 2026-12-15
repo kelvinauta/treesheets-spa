@@ -8,14 +8,24 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 12:21+0100\n"
+"POT-Creation-Date: 2026-12-15 05:06+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+msgid ""
+"\"+yy copies to the desktop. \"*p puts the primary selection on Linux. \"_dd "
+"deletes without changing registers."
+msgstr ""
+
+msgid ""
+"\"ayy copies a row, \"Ayy appends another. \"ap puts both. Use matching "
+"dimensions and types."
+msgstr ""
 
 #, c-format
 msgid "%d cell(s)"
@@ -237,9 +247,6 @@ msgstr ""
 msgid "&Selection"
 msgstr ""
 
-msgid "&Set Cell Text to tag (use CTRL+RMB)"
-msgstr ""
-
 msgid "&Set custom color from cell background"
 msgstr ""
 
@@ -282,13 +289,38 @@ msgstr ""
 msgid "1:1 scale restored."
 msgstr ""
 
+msgid ""
+"3>> increases the size by three steps. In Visual mode use > or < once. "
+"Children keep their size."
+msgstr ""
+
+msgid "3o inserts three rows. Start typing immediately, or Ctrl-C to cancel."
+msgstr ""
+
+msgid ""
+"5 Ctrl-A adds five. On a selection, g Ctrl-A adds 1, 2, 3… to successive "
+"numbers."
+msgstr ""
+
+msgid "5G, 5gg and :5 jump to row five in the current grid."
+msgstr ""
+
 msgid "<unnamed>"
+msgstr ""
+
+msgid ">> larger text   << smaller text"
 msgstr ""
 
 msgid "A temporary autosave file exists, would you like to load it instead?"
 msgstr ""
 
+msgid "A! then Esc, j. appends ! to this row and the next."
+msgstr ""
+
 msgid "A&gent Socket"
+msgstr ""
+
+msgid "Actions"
 msgstr ""
 
 msgid "Add &Current Document as Template"
@@ -309,10 +341,21 @@ msgstr ""
 msgid "Add the file of the current document to this menu as a template"
 msgstr ""
 
+msgid "Add, remove or choose a tag"
+msgstr ""
+
+msgid "Add, tick or remove a checkbox"
+msgstr ""
+
 msgid "Adds a NxN grid to the selected cell"
 msgstr ""
 
 msgid "Adds a grid to the selected cell"
+msgstr ""
+
+msgid ""
+"After yy and dd use \"0p for the copy and \"1p for the deletion. \"2p "
+"retrieves the previous deletion."
 msgstr ""
 
 msgid "Agent socket closed"
@@ -404,6 +447,11 @@ msgstr ""
 msgid "Apply last text color"
 msgstr ""
 
+msgid ""
+"Apply to a selection or follow with a motion. dG deletes through the last "
+"row. 2d3d deletes six rows."
+msgstr ""
+
 msgid "At least one file could not be opened."
 msgstr ""
 
@@ -419,16 +467,25 @@ msgstr ""
 msgid "Autosave"
 msgstr ""
 
+msgid "Autosave exists. Use :w! to overwrite."
+msgstr ""
+
 msgid "Autosave load"
 msgstr ""
 
 msgid "Available languages"
 msgstr ""
 
+msgid "Back and forward through jumps"
+msgstr ""
+
 msgid "Background color..."
 msgstr ""
 
 msgid "Backup files"
+msgstr ""
+
+msgid "Basics"
 msgstr ""
 
 msgid "Bitmap copied to clipboard"
@@ -484,6 +541,9 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+msgid "Cancel insertion, undo, redo"
+msgstr ""
+
 msgid "Cancel text edits"
 msgstr ""
 
@@ -508,6 +568,9 @@ msgstr ""
 msgid "Cell operations"
 msgstr ""
 
+msgid "Cells"
+msgstr ""
+
 msgid "Center (CTRL+SHIFT+e)"
 msgstr ""
 
@@ -518,6 +581,9 @@ msgid "Change interface language"
 msgstr ""
 
 msgid "Change language..."
+msgstr ""
+
+msgid "Change the active corner or restore a selection"
 msgstr ""
 
 msgid ""
@@ -535,6 +601,9 @@ msgid ""
 msgstr ""
 
 msgid "Change the key binding of a menu item"
+msgstr ""
+
+msgid "Change, delete or copy a word"
 msgstr ""
 
 msgid "Changes have been made, are you sure you wish to continue?"
@@ -597,7 +666,19 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard, primary selection, discard"
+msgstr ""
+
 msgid "Close current document"
+msgstr ""
+
+msgid "Close or open all folds in this grid"
+msgstr ""
+
+msgid "Close, discard or save and close"
 msgstr ""
 
 msgid "Collapse Ce&lls"
@@ -615,10 +696,19 @@ msgstr ""
 msgid "Column width increased."
 msgstr ""
 
+msgid "Columns"
+msgstr ""
+
 msgid "Columns:"
 msgstr ""
 
 msgid "Comma delimited text (CSV)..."
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Commands"
 msgstr ""
 
 msgid ""
@@ -683,6 +773,14 @@ msgstr ""
 msgid "Creates a new level of hierarchy around the current selection"
 msgstr ""
 
+msgid ""
+"Ctrl-C while typing also removes the new row or column. Esc keeps the "
+"change. In Visual mode u changes case."
+msgstr ""
+
+msgid "Ctrl-N/P  Move     Tab  List     Enter  Choose     Esc  Cancel"
+msgstr ""
+
 msgid "Cu&t"
 msgstr ""
 
@@ -740,6 +838,15 @@ msgstr ""
 msgid "Delete Word Before"
 msgstr ""
 
+msgid "Delete, change or yank through the end"
+msgstr ""
+
+msgid "Delete, change or yank whole rows"
+msgstr ""
+
+msgid "Delete, change, yank"
+msgstr ""
+
 msgid ""
 "Deletes the column of cells after the selected grid line, or the row below"
 msgstr ""
@@ -766,6 +873,12 @@ msgstr ""
 msgid "Edit Note (CTRL+e)"
 msgstr ""
 
+msgid "Edit a label one word at a time"
+msgstr ""
+
+msgid "Edit a note, hyperlink or image"
+msgstr ""
+
 msgid "Edit operations"
 msgstr ""
 
@@ -789,6 +902,9 @@ msgstr ""
 msgid "Embed the image(s) in the selected cells in PNG format (default)"
 msgstr ""
 
+msgid "Empty register."
+msgstr ""
+
 msgid "Empty to remove the link"
 msgstr ""
 
@@ -810,7 +926,23 @@ msgstr ""
 msgid "English"
 msgstr ""
 
+msgid "Enter  Put after     Shift+Enter  Put before     Esc  Cancel"
+msgstr ""
+
+msgid ""
+"Enter puts after, Shift+Enter before. Use :reg a to find a. A macro is shown "
+"as keystrokes, not executed."
+msgstr ""
+
+msgid ""
+"Enter, w, ciw, type a replacement, Esc. Esc again returns to the grid. On an "
+"empty cell Enter starts typing."
+msgstr ""
+
 msgid "Enter/exit text edit mode"
+msgstr ""
+
+msgid "Erase a word or back to the start"
 msgstr ""
 
 msgid "Error encrypting file."
@@ -981,10 +1113,16 @@ msgstr ""
 msgid "Faster line rendering"
 msgstr ""
 
+msgid "File"
+msgstr ""
+
 msgid "File Tabs on the bottom"
 msgstr ""
 
 msgid "File corrupted!"
+msgstr ""
+
+msgid "File exists. Use :w! to overwrite."
 msgstr ""
 
 msgid "File exported successfully."
@@ -1010,7 +1148,16 @@ msgstr ""
 msgid "Filter"
 msgstr ""
 
+msgid "Filter by name, key or topic"
+msgstr ""
+
 msgid "Filter by tags"
+msgstr ""
+
+msgid "Find a character, stop short or repeat"
+msgstr ""
+
+msgid "Find a label in the row, stop short or repeat"
 msgstr ""
 
 msgid "Find and replace in document"
@@ -1022,10 +1169,27 @@ msgstr ""
 msgid "Find operations"
 msgstr ""
 
+msgid "Find, split or reunite tabs"
+msgstr ""
+
+msgid "First, first occupied, last column"
+msgstr ""
+
+msgid "First, last or numbered row"
+msgstr ""
+
+msgid "Flatten a tree or split a label"
+msgstr ""
+
 msgid "Fold All (CTRL+SHIFT+double-click)"
 msgstr ""
 
 msgid "Folds the grid of the selected cell(s) recursively"
+msgstr ""
+
+msgid ""
+"Follow the layout across grids. If children are below, j enters and k "
+"returns. If they are on the right, use l and h. 3j takes three steps."
 msgstr ""
 
 msgid ""
@@ -1078,18 +1242,25 @@ msgstr ""
 msgid "Grid Style Rendering"
 msgstr ""
 
+msgid "Grid too large."
+msgstr ""
+
 msgid "HTML (&Bullet points)..."
 msgstr ""
 
 msgid "HTML (&Outline)..."
 msgstr ""
 
+msgid "Half page or whole page down/up"
+msgstr ""
+
 msgid "Hierarchy &Swap"
 msgstr ""
 
 msgid ""
-"Hold CTRL while pressing right mouse button to quickly set a tag for the "
-"current cell using a popup menu"
+"Hold Alt and move. The cursor follows the cell. Separate branches move with "
+"their children. A parent and its child exchange places without moving their "
+"grids."
 msgstr ""
 
 msgid ""
@@ -1114,6 +1285,9 @@ msgstr ""
 msgid "How many pixels wide should a page be? (0 for auto fit)"
 msgstr ""
 
+msgid "INSERT"
+msgstr ""
+
 msgid "Image "
 msgstr ""
 
@@ -1135,13 +1309,40 @@ msgstr ""
 msgid "Import from"
 msgstr ""
 
+msgid ""
+"In Insert or on the command line, Ctrl-R a inserts register a. Ctrl-R Tab "
+"lets you choose. In Normal use \" Tab then an operator or p."
+msgstr ""
+
+msgid "In Text mode fa finds the next a in the label. Fa searches backwards."
+msgstr ""
+
+msgid ""
+"In Text, i/a insert before/after the cursor. I/A jump to first nonblank/end. "
+"R overwrites, r replaces one character."
+msgstr ""
+
+msgid ""
+"Include empty cells. 3t advances three cells. In Insert, Tab and Shift+Tab "
+"still move between cells."
+msgstr ""
+
 msgid "Increase column width (ALT+mousewheel)"
 msgstr ""
 
 msgid "Increase column width (no sub grids, CTRL+ALT+mousewheel)"
 msgstr ""
 
+msgid "Increase or decrease a number"
+msgstr ""
+
+msgid "Increase or decrease the selected font size"
+msgstr ""
+
 msgid "Increase text size (no sub grids, CTRL+SHIFT+mousewheel)"
+msgstr ""
+
+msgid "Indent or promote rows with their children"
 msgstr ""
 
 msgid "Indented &Text..."
@@ -1157,6 +1358,15 @@ msgid "Insert last image"
 msgstr ""
 
 msgid "Insert the last image that has been inserted before in TreeSheets."
+msgstr ""
+
+msgid "Insert, append or replace"
+msgstr ""
+
+msgid "Insertion"
+msgstr ""
+
+msgid "Inspect registers and choose one to put"
 msgstr ""
 
 msgid "Interactive &tutorial"
@@ -1179,10 +1389,29 @@ msgstr ""
 msgid "Italic (CTRL+i)"
 msgstr ""
 
+msgid ""
+"J goes down one row without entering children. At the edge, wrap on the same "
+"axis. Visual selections and operators stop at the edge."
+msgstr ""
+
 msgid "JPEG"
 msgstr ""
 
 msgid "JPEG file is corrupted!"
+msgstr ""
+
+msgid "Jump by label or parent name"
+msgstr ""
+
+msgid "Jump by letter hints"
+msgstr ""
+
+msgid "Jump to cell"
+msgstr ""
+
+msgid ""
+"Keep moving with Alt held. The block stops at the grid edge and stays "
+"selected. Ctrl-Z undoes a move and Ctrl-R redoes it."
 msgstr ""
 
 msgid "Keep previous filter matches"
@@ -1195,6 +1424,21 @@ msgid "Key bindings..."
 msgstr ""
 
 msgid "Keybinding cancelled."
+msgstr ""
+
+msgid "Keyboard guide"
+msgstr ""
+
+msgid "Keys"
+msgstr ""
+
+msgid "Last child, parent, deepest child, root"
+msgstr ""
+
+msgid "Last insertion, search, command or filename"
+msgstr ""
+
+msgid "Last yank, deletion history, deleted text"
 msgstr ""
 
 msgid ""
@@ -1239,12 +1483,21 @@ msgstr ""
 msgid "Lobster Files (*.lobster)|*.lobster|All Files (*.*)|*.*"
 msgstr ""
 
+msgid "Macro"
+msgstr ""
+
 msgid ""
 "Make a 1xN selection to indicate which column to sort on, and which rows to "
 "affect"
 msgstr ""
 
 msgid "Make a hierarchy layout more vertical (default) or more horizontal"
+msgstr ""
+
+msgid "Mark a cell, visit it, jump back"
+msgstr ""
+
+msgid "Mark separate cells for styling"
 msgstr ""
 
 msgid "Maximum number of launches reached."
@@ -1257,6 +1510,9 @@ msgid "Minimize to tray"
 msgstr ""
 
 msgid "More than one cell must be selected."
+msgstr ""
+
+msgid "Motion or object:  w   $   gg   G   iw   i(   ir   ic   ig"
 msgstr ""
 
 msgid "Move Cells Down"
@@ -1295,22 +1551,37 @@ msgstr ""
 msgid "Move Selection Up (UP)"
 msgstr ""
 
-msgid "Move to next cell"
+msgid "Move a Visual selection as a block"
 msgstr ""
 
-msgid "Move to next cell (TAB)"
+msgid "Move left, down, up, right"
+msgstr ""
+
+msgid "Move rows down or up"
+msgstr ""
+
+msgid "Move to next cell"
 msgstr ""
 
 msgid "Move to previous cell"
 msgstr ""
 
-msgid "Move to previous cell (SHIFT+TAB)"
+msgid "Move within the current grid"
+msgstr ""
+
+msgid "NORMAL"
 msgstr ""
 
 msgid "NOTE: key binding will take effect next run of TreeSheets."
 msgstr ""
 
+msgid "Named register: replace or append"
+msgstr ""
+
 msgid "Navigate in between cells with cursor keys"
+msgstr ""
+
+msgid "Navigation"
 msgstr ""
 
 msgid "Nearest cell with this text"
@@ -1331,7 +1602,22 @@ msgstr ""
 msgid "New from &Template"
 msgstr ""
 
+msgid "New row below/above or column right/left"
+msgstr ""
+
 msgid "New subgrid"
+msgstr ""
+
+msgid "Next or previous cell in row order"
+msgstr ""
+
+msgid "Next or previous occupied cell in the tree"
+msgstr ""
+
+msgid "Next or previous occupied cell in this grid"
+msgstr ""
+
+msgid "Next word, previous word or word end"
 msgstr ""
 
 msgid "No autoexport"
@@ -1350,6 +1636,15 @@ msgid "No matches for search."
 msgstr ""
 
 msgid "No matching cell found!"
+msgstr ""
+
+msgid "No matching hint."
+msgstr ""
+
+msgid "No matching pair."
+msgstr ""
+
+msgid "No other visible cells."
 msgstr ""
 
 msgid "No search string."
@@ -1388,9 +1683,18 @@ msgstr ""
 msgid "Nothing more to undo."
 msgstr ""
 
+msgid "Nothing to repeat."
+msgstr ""
+
 msgid ""
 "Now viewing TreeSheet to fit to the screen exactly, press F12 to return to "
 "normal."
+msgstr ""
+
+#, c-format
+msgid ""
+"Omit g for only the first match. :%s/old/new/g replaces throughout the tree, "
+"skipping formulas."
 msgstr ""
 
 msgid "Open &file"
@@ -1429,6 +1733,9 @@ msgstr ""
 msgid "Open link in &browser"
 msgstr ""
 
+msgid "Open tabs"
+msgstr ""
+
 msgid "Open text colors"
 msgstr ""
 
@@ -1436,6 +1743,9 @@ msgid "Open the Lobster script reference in browser"
 msgstr ""
 
 msgid "Open the tutorial web page in browser"
+msgstr ""
+
+msgid "Open, create or switch tabs"
 msgstr ""
 
 msgid ""
@@ -1464,6 +1774,9 @@ msgid "PNG file (*.png)|*.png|JPEG file (*.jpg)|*.jpg|All Files (*.*)|*.*"
 msgstr ""
 
 msgid "Page Setup..."
+msgstr ""
+
+msgid "Paired brackets and quotes"
 msgstr ""
 
 #, c-format
@@ -1587,10 +1900,21 @@ msgstr ""
 msgid "Please select the template you want to remove from the list:"
 msgstr ""
 
+msgid "Prefix or suffix selected labels"
+msgstr ""
+
 msgid "Press F11 to exit fullscreen mode."
 msgstr ""
 
+msgid ""
+"Preview while typing. Enter accepts; Esc restores the view. :noh hides "
+"highlights."
+msgstr ""
+
 msgid "Previous tab"
+msgstr ""
+
+msgid "Primary selection"
 msgstr ""
 
 msgid "Print Preview"
@@ -1599,7 +1923,13 @@ msgstr ""
 msgid "Print preview..."
 msgstr ""
 
+msgid "Put after or before"
+msgstr ""
+
 msgid "Quit this program"
+msgstr ""
+
+msgid "REPLACE"
 msgstr ""
 
 msgid "Radius &0"
@@ -1624,6 +1954,21 @@ msgid "Radius &6"
 msgstr ""
 
 msgid "Re&move from Menu..."
+msgstr ""
+
+msgid "Read a register while typing"
+msgstr ""
+
+msgid "Read-only register."
+msgstr ""
+
+msgid "Record, stop, play or repeat a macro"
+msgstr ""
+
+msgid "Register types differ."
+msgstr ""
+
+msgid "Registers"
 msgstr ""
 
 msgid ""
@@ -1652,6 +1997,9 @@ msgstr ""
 msgid "Render document centered"
 msgstr ""
 
+msgid "Repeat the last edit"
+msgstr ""
+
 msgid "Repeat the password:"
 msgstr ""
 
@@ -1671,6 +2019,12 @@ msgid "Replace in Current Selection && &Jump Next"
 msgstr ""
 
 msgid "Replace in selection"
+msgstr ""
+
+msgid "Replace in the selection"
+msgstr ""
+
+msgid "Replace label, clear cell or clear left"
 msgstr ""
 
 msgid "Replace operations"
@@ -1694,6 +2048,20 @@ msgstr ""
 msgid "Restrict search and replace to view"
 msgstr ""
 
+msgid "Resume the last insertion"
+msgstr ""
+
+msgid "Row, column or grid objects"
+msgstr ""
+
+msgid "Rows"
+msgstr ""
+
+msgid ""
+"Rows and columns make space. Select a block to fill it with copies. In Text "
+"mode put inserts text."
+msgstr ""
+
 msgid "Rows:"
 msgstr ""
 
@@ -1707,6 +2075,9 @@ msgid "Run Lobster code"
 msgstr ""
 
 msgid "Run a Lobster script without adding it to the menu"
+msgstr ""
+
+msgid "Run any menu action"
 msgstr ""
 
 msgid "S&cript"
@@ -1757,6 +2128,9 @@ msgstr ""
 msgid "Save open documents periodically to temporary files"
 msgstr ""
 
+msgid "Save, overwrite or save all tabs"
+msgstr ""
+
 #, c-format
 msgid "Saved %s successfully (in %lld milliseconds)."
 msgstr ""
@@ -1785,7 +2159,16 @@ msgstr ""
 msgid "Scroll Up (mousewheel)"
 msgstr ""
 
+msgid "Scroll to top, middle or bottom"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
 msgid "Search "
+msgstr ""
+
+msgid "Search actions or recall command history"
 msgstr ""
 
 msgid ""
@@ -1793,7 +2176,21 @@ msgid ""
 "grids, no tiny cells)"
 msgstr ""
 
+msgid "Search for this label or word"
+msgstr ""
+
+msgid "Search forward/backward and repeat"
+msgstr ""
+
 msgid "Search results"
+msgstr ""
+
+msgid ""
+"Search the entire document, including folds. Ctrl-O returns to the starting "
+"cell."
+msgstr ""
+
+msgid "Search this guide without running actions"
 msgstr ""
 
 msgid "Select &Parent"
@@ -1805,7 +2202,19 @@ msgstr ""
 msgid "Select First &Child"
 msgstr ""
 
+msgid "Select a cell or a block to move."
+msgstr ""
+
+msgid "Select a range to limit which rows move. ! reverses the order."
+msgstr ""
+
+msgid "Select cells, rows or columns"
+msgstr ""
+
 msgid "Selected grid is not a table: cells must not already have sub-grids."
+msgstr ""
+
+msgid "Selection size mismatch."
 msgstr ""
 
 msgid "Semi-Colon delimited text (CSV)..."
@@ -1828,6 +2237,9 @@ msgstr ""
 
 msgid ""
 "Set a custom color for the color dropdowns from the selected cell background"
+msgstr ""
+
+msgid "Set cell text to tag..."
 msgstr ""
 
 msgid "Set the color for the document background"
@@ -1907,6 +2319,9 @@ msgstr ""
 msgid "Show only cells in current search"
 msgstr ""
 
+msgid "Show search matches or remove the filter"
+msgstr ""
+
 msgid "Show sub-grids on match"
 msgstr ""
 
@@ -1936,10 +2351,16 @@ msgstr ""
 msgid "Sort &Descending"
 msgstr ""
 
+msgid "Sort rows by this column"
+msgstr ""
+
 msgid "Split cell at the cursor"
 msgstr ""
 
 msgid "Splits the text into two cells side by side in a subgrid"
+msgstr ""
+
+msgid "Start a child grid"
 msgstr ""
 
 msgid "Start date and time"
@@ -1968,7 +2389,16 @@ msgstr ""
 msgid "Strikethrough (CTRL+t)"
 msgstr ""
 
+msgid "Structure"
+msgstr ""
+
 msgid "Swap all cells with this text at this level (or above) with the parent"
+msgstr ""
+
+msgid "Swap cells across grids"
+msgstr ""
+
+msgid "Swap cells within the current grid"
 msgstr ""
 
 msgid "Swap mousewheel scrolling and zooming"
@@ -1977,10 +2407,18 @@ msgstr ""
 msgid "System Default"
 msgstr ""
 
+msgid "TEXT"
+msgstr ""
+
 msgid "Tab &delimited text (TSV, flat)..."
 msgstr ""
 
 msgid "Tab delimited text..."
+msgstr ""
+
+msgid ""
+"Tab zooms toward the selected grid. Shift+Tab zooms out one level. Zoom "
+"leaves font sizes unchanged."
 msgstr ""
 
 msgid "Tag"
@@ -1989,6 +2427,9 @@ msgstr ""
 msgid ""
 "Takes a hierarchy (nested 1xN or Nx1 grids) and converts it into a flat NxN "
 "grid, useful for export to spreadsheets"
+msgstr ""
+
+msgid "Text"
 msgstr ""
 
 msgid "Text "
@@ -2072,6 +2513,9 @@ msgstr ""
 msgid "Toggle Vertical Layout"
 msgstr ""
 
+msgid "Toggle bold or italic"
+msgstr ""
+
 msgid "Toggle cell &BOLD"
 msgstr ""
 
@@ -2119,6 +2563,12 @@ msgstr ""
 msgid "Toggle whether toolbar is shown between menu bar and documents"
 msgstr ""
 
+msgid "Toggle, lower or upper case"
+msgstr ""
+
+msgid "Toggle, open or close a fold"
+msgstr ""
+
 msgid "Toggles showing the grid of the selected cell(s)"
 msgstr ""
 
@@ -2126,6 +2576,12 @@ msgid "Toogle whether window is minimized to system tray"
 msgstr ""
 
 msgid "Toolbar"
+msgstr ""
+
+msgid "Topic"
+msgstr ""
+
+msgid "Transpose or build a hierarchy"
 msgstr ""
 
 #, c-format
@@ -2141,6 +2597,11 @@ msgstr ""
 msgid "TreeSheets Files (*.cts)|*.cts|All Files (*.*)|*.*"
 msgstr ""
 
+msgid ""
+"Try :help ciw or :help gg. In the list press / to filter, Tab to return, j/k "
+"to move, g/G for first/last and q to leave."
+msgstr ""
+
 msgid "Turn filter &off"
 msgstr ""
 
@@ -2148,6 +2609,27 @@ msgid "Tutorial &web page"
 msgstr ""
 
 msgid "Tutorial web page could not be found."
+msgstr ""
+
+msgid "Type a character to find"
+msgstr ""
+
+msgid ""
+"Type a few words after : and press Tab to find menu actions. Up/Down recalls "
+"previous commands or searches."
+msgstr ""
+
+msgid ""
+"Type a heading, Shift+Enter, type a child, Esc. Use o for a sibling. E "
+"returns to the heading, e to the child."
+msgstr ""
+
+msgid "Type the letters on a cell   Backspace: correct   Esc: cancel"
+msgstr ""
+
+msgid ""
+"Type words in any order. Ctrl-N/P moves through matches, Enter runs one. Tab "
+"switches to j/k navigation. Esc cancels."
 msgstr ""
 
 msgid "Typewriter (CTRL+ALT+t)"
@@ -2168,7 +2650,44 @@ msgstr ""
 msgid "Unfolds the grid of the selected cell(s) recursively"
 msgstr ""
 
+msgid "Unknown command."
+msgstr ""
+
+msgid "Unsaved changes. Use :q! to discard."
+msgstr ""
+
+msgid ""
+"Uppercase motions use whitespace as the only separator. dw deletes up to the "
+"next word."
+msgstr ""
+
+msgid ""
+"Use :e path.cts to open a file, 3gt for tab three, gf for a file in the cell "
+"and gx for a link."
+msgstr ""
+
+msgid ""
+"Use :w notes.cts to choose a filename. :w! allows replacing an existing file."
+msgstr ""
+
+msgid ""
+"Use Alt+Shift+j to move a cell down one row. Moving cells never wraps. A "
+"selected block stays in its grid."
+msgstr ""
+
+msgid "Use letters a to z. Each document has its own marks."
+msgstr ""
+
 msgid "Uses"
+msgstr ""
+
+msgid "VISUAL"
+msgstr ""
+
+msgid "VISUAL COLUMN"
+msgstr ""
+
+msgid "VISUAL ROW"
 msgstr ""
 
 msgid "Variable &Assign"
@@ -2193,6 +2712,23 @@ msgid "Vertical Layout with Line Style Rendering"
 msgstr ""
 
 msgid "Views"
+msgstr ""
+
+msgid "VjA! then Esc appends ! to two rows. Formulas are skipped."
+msgstr ""
+
+msgid ""
+"Vjjg> moves three rows under the cell above. g< moves a row just below its "
+"parent."
+msgstr ""
+
+msgid ""
+"W skips empty cells and children. Use w instead to include visible children."
+msgstr ""
+
+msgid ""
+"Walk the visible tree in reading order. Skip closed branches, empty cells "
+"and filtered labels."
 msgstr ""
 
 msgid "Web page or file"
@@ -2221,10 +2757,24 @@ msgstr ""
 msgid "Width %s"
 msgstr ""
 
+msgid ""
+"With two tabs in one group, :vsplit moves the active one to the right, :sp "
+"below. :only brings them back together without closing any."
+msgstr ""
+
 msgid "Word Left"
 msgstr ""
 
 msgid "Word Right"
+msgstr ""
+
+msgid "Wrap a block and name its parent"
+msgstr ""
+
+msgid "Wrapped line or adjacent row"
+msgstr ""
+
+msgid "Write at the start or end of a label"
 msgstr ""
 
 msgid "Wrong password (or the file is corrupted)."
@@ -2243,6 +2793,9 @@ msgstr ""
 msgid "You need to select one cell if you want to search for its text."
 msgstr ""
 
+msgid "ZZ or :x saves only when modified. ZQ or :q! discards unsaved changes."
+msgstr ""
+
 msgid "Zlib error while writing file."
 msgstr ""
 
@@ -2258,6 +2811,9 @@ msgstr ""
 msgid "Zoom Out (CTRL+mousewheel)"
 msgstr ""
 
+msgid "Zoom in or out"
+msgstr ""
+
 msgid "Zoom on cells cursor hovers on"
 msgstr ""
 
@@ -2270,13 +2826,88 @@ msgstr ""
 msgid "Zoomed out."
 msgstr ""
 
+msgid "[[ / ]] walk tree   [f / ]f find label   [t / ]t stop short"
+msgstr ""
+
+msgid ""
+"]fa finds the next label starting with a, [fa the previous one. ]t and [t "
+"stop one cell short. Repeat with ; or reverse with ,"
+msgstr ""
+
+msgid "a toggle   o open   c close   R/M all   i/u zoom   z center"
+msgstr ""
+
+msgid "a–z  0–9  +  *  _    Tab: registers"
+msgstr ""
+
+msgid "a–z macro   A–Z append   @@ repeat"
+msgstr ""
+
 msgid "changes the orientation of a grid"
+msgstr ""
+
+msgid ""
+"ci( changes text inside parentheses. va\" includes both quotes. % jumps to "
+"the matching bracket."
 msgstr ""
 
 msgid "couldn't import file!"
 msgstr ""
 
+msgid "dic removes a column. yig copies the whole grid. vir selects a row."
+msgstr ""
+
+msgid ""
+"e enters a grid, even when folded. E returns to the parent. Use 2E to go up "
+"two levels. Neither creates cells."
+msgstr ""
+
+msgid ""
+"f marks visible cells across grids. F stays in this grid. Type the letters "
+"on the target. Backspace corrects a letter; Esc cancels. Ctrl-O jumps back."
+msgstr ""
+
+msgid "gUiw capitalizes a word. In Visual use u or U."
+msgstr ""
+
+msgid ""
+"gg top   gs jump   gJ/K move rows   g>/< nest/promote   gw wrap   F1 more"
+msgstr ""
+
+msgid "gj/gk stay in the label. j/k return to the grid and change rows."
+msgstr ""
+
+msgid ""
+"gm, move to another cell, then :bold. Use gm again to mark more cells. Esc "
+"clears the group. Shift+Enter on a style or alignment in Actions includes "
+"children."
+msgstr ""
+
+msgid "hjkl  Move     i  Insert     \\  Actions     F1  Help"
+msgstr ""
+
+msgid ""
+"iMilk, Enter, Bread, Esc: write two rows. Tab fills a row instead. On an "
+"occupied cell typing stops."
+msgstr ""
+
+msgid ""
+"iw selects the word. aw includes adjacent space. Text objects also work from "
+"the grid at the start of a label."
+msgstr ""
+
+msgid "j/k  Move     /  Filter     q  Close"
+msgstr ""
+
 msgid "nothing to resize"
+msgstr ""
+
+msgid "o swap ends   Alt+hjkl move   Ctrl-Z undo   Esc finish"
+msgstr ""
+
+msgid ""
+"o swaps ends. O switches sides of a rectangle. F extends to a cell by its "
+"hint. Esc leaves the cursor at the active end. gv restores the selection."
 msgstr ""
 
 msgid "only sets the colors and style of the copied cell, and keeps the text"
@@ -2285,11 +2916,27 @@ msgstr ""
 msgid "only works in cell text mode"
 msgstr ""
 
+msgid ""
+"qaA! Esc j q records an edit and a move. 3@a repeats it three times as one "
+"undo step. qA appends. Macros share named registers."
+msgstr ""
+
 msgid "redo any undo steps, if you haven't made changes since"
 msgstr ""
 
 msgid "revert the changes, one step at a time"
 msgstr ""
 
+msgid ""
+"s keeps notes, images and children. x clears the cell including its subtree."
+msgstr ""
+
 msgid "scale:"
+msgstr ""
+
+msgid ""
+"vjl selects a 2 × 2 block. Vj selects two rows. 3gc selects three columns."
+msgstr ""
+
+msgid "w word   ( [ { pairs   r row   c column   g grid"
 msgstr ""

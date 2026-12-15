@@ -58,6 +58,7 @@
 #include <wx/fontdlg.h>
 #include <wx/fswatcher.h>
 #include <wx/ipc.h>
+#include <wx/listctrl.h>
 #include <wx/mstream.h>
 #include <wx/notebook.h>
 #include <wx/odcombo.h>
@@ -65,8 +66,8 @@
 #include <wx/printdlg.h>
 #include <wx/sizer.h>
 #include <wx/snglinst.h>
-#include <wx/spinctrl.h>
 #include <wx/socket.h>
+#include <wx/spinctrl.h>
 #include <wx/srchctrl.h>
 #include <wx/stdpaths.h>
 #include <wx/sysopt.h>
@@ -78,10 +79,10 @@
 #include <wx/webrequest.h>
 #include <wx/xml/xml.h>
 
-#include "monocypher.h"
 #include "linebreak.h"
+#include "monocypher.h"
 extern "C" {
-    #include "eastasianwidthdef.h"
+#include "eastasianwidthdef.h"
 }
 
 #ifdef ENABLE_WXPDFDOC
@@ -119,6 +120,7 @@ extern "C" {
 
 #ifdef __WXMAC__
     #include <mach-o/dyld.h>
+
     #include "macos.h"
 #endif
 
@@ -127,6 +129,7 @@ using namespace std;
 #ifdef ENABLE_LOBSTER
     #include <charconv>
     #include <span>
+
     #include "lobster/tools.h"
     #include "lobster/string_tools.h"
     #include "lobster/platform.h"

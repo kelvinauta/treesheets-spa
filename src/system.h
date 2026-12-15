@@ -1,11 +1,11 @@
 struct System {
     TSFrame *frame {nullptr};
     wxString defaultfont {
-        #ifdef WIN32
-            "Lucida Sans Unicode"
-        #else
-            "Verdana"
-        #endif
+#ifdef WIN32
+        "Lucida Sans Unicode"
+#else
+        "Verdana"
+#endif
     };
     wxString defaultfixedfont {"Courier New"};
     wxString defaultlang {wxEmptyString};
@@ -17,6 +17,13 @@ struct System {
     Evaluator evaluator;
     wxString clipboardcopy;
     unique_ptr<Cell> cellclipboard;
+    struct Register {
+        shared_ptr<Cell> value;
+        Vim::Mode shape;
+    };
+    map<int, Register> registers;
+    map<int, vector<int>> macros;
+    wxString lastinsert, lastcommand;
     int cellclipboardcolwidth {0};  // Column width of a single copied cell.
     vector<unique_ptr<Image>> imagelist;
     vector<int> loadimageids;
@@ -36,11 +43,11 @@ struct System {
     bool autosave {true};
     bool savedismiss {false};
     bool globalkey {false};
-    #ifdef __WXMAC__
-        wxString globalkeyname {"RAWCTRL+ALT+SHIFT+SPACE"};
-    #else
-        wxString globalkeyname {"CTRL+ALT+SHIFT+SPACE"};
-    #endif
+#ifdef __WXMAC__
+    wxString globalkeyname {"RAWCTRL+ALT+SHIFT+SPACE"};
+#else
+    wxString globalkeyname {"CTRL+ALT+SHIFT+SPACE"};
+#endif
     bool zoomscroll {false};
     bool thinselc {true};
     bool hoverzoom {false};
@@ -61,7 +68,7 @@ struct System {
     bool darkennonmatchingcells {false};
     bool fastrender {true};
     bool shrinktext {true};
-    bool showtoolbar {true};
+    bool showtoolbar {false};
     bool showstatusbar {true};
     bool followdarkmode {false};
     bool innerbordercolor {false};
@@ -164,9 +171,9 @@ struct System {
         cfg->Read("lastcellcolor", &lastcellcolor, lastcellcolor);
         cfg->Read("lasttextcolor", &lasttextcolor, lasttextcolor);
         cfg->Read("lastbordcolor", &lastbordcolor, lastbordcolor);
-        #ifdef ENABLE_LOBSTER
-            ReadList("script", scripts);
-        #endif
+#ifdef ENABLE_LOBSTER
+        ReadList("script", scripts);
+#endif
         ReadList("template", templates);
     }
 
@@ -245,8 +252,6 @@ struct System {
         }
         // LoadLayout() activates the saved tab without a page changed event.
         if (auto *canvas = frame->GetCurrentTab()) { frame->ActivateTab(canvas); }
-
-        if (frame->notebook->GetPageCount() == 0U) { LoadTutorial(); }
 
         if (frame->notebook->GetPageCount() == 0U) { InitDB(10); }
 
@@ -457,7 +462,8 @@ struct System {
                         wxDataInputStream dis(zis);
                         auto numcells = 0;
                         auto textbytes = 0;
-                        unique_ptr<Cell> root(Cell::LoadWhich(dis, nullptr, numcells, textbytes, ics));
+                        unique_ptr<Cell> root(
+                            Cell::LoadWhich(dis, nullptr, numcells, textbytes, ics));
                         // The rest of the program assumes the root cell has a grid. Where the data
                         // is cut off or damaged, the cells from there on read as empty ones. Not
                         // checked after the tags: files exist whose list of them has no end.
@@ -485,8 +491,8 @@ struct System {
                             }
                         }
 
-                        doc->InitWith(std::move(root), astemplate ? wxString() : filename, ics,
-                                      xs, ys);
+                        doc->InitWith(std::move(root), astemplate ? wxString() : filename, ics, xs,
+                                      ys);
 
                         auto end_loading_time = wxGetLocalTimeMillis();
 
@@ -512,7 +518,8 @@ struct System {
             doc->Zoom(zoomlevel, true);
         }
         if (anyimagesfailed) {
-            wxMessageBox(_("PNG decode failed on some images in this document\nThey have been replaced by red squares."),
+            wxMessageBox(_("PNG decode failed on some images in this document\nThey have been "
+                           "replaced by red squares."),
                          _("PNG decoder failure"), wxOK, frame);
         }
 
@@ -735,7 +742,7 @@ struct System {
     static uint ParseColorAttribute(wxXmlNode *node, const wxString &name, uint def) {
         unsigned long color = 0;
         return node->GetAttribute(name, wxEmptyString).ToULong(&color, 0) ? static_cast<uint>(color)
-                                                                         : def;
+                                                                          : def;
     }
 
     // Text with <run> elements keeps whitespace positions, since they matter at run boundaries.
@@ -783,9 +790,9 @@ struct System {
         if (hasruns) {
             FillXMLRichText(c->text, node);
         } else {
-            const auto &words = wxStringTokenize(node->GetType() == wxXML_ELEMENT_NODE
-                                                     ? node->GetNodeContent()
-                                                     : node->GetContent());
+            const auto &words =
+                wxStringTokenize(node->GetType() == wxXML_ELEMENT_NODE ? node->GetNodeContent()
+                                                                       : node->GetContent());
             loop(i, words.GetCount()) {
                 if (!c->text.t.IsEmpty()) { c->text.t.Append(L' '); }
                 c->text.t.Append(words[i]);
@@ -843,9 +850,8 @@ struct System {
                 c->AddGrid(1, numrows);
                 SetGridSettingsFromXML(c, node);
                 loopv(i, attributes) c->grid->C(0, i)->text.SetText(attributes[i]->GetValue());
-                loopv(i, nodes)
-                    FillXML(c->grid->C(0, i + attributes.size()).get(), nodes[i], attributestoo,
-                            depth + 1);
+                loopv(i, nodes) FillXML(c->grid->C(0, i + attributes.size()).get(), nodes[i],
+                                        attributestoo, depth + 1);
             }
         }
     }
@@ -853,9 +859,10 @@ struct System {
     static void SetGridSettingsFromXML(Cell *c, wxXmlNode *node) {
         c->grid->folded = wxAtoi(node->GetAttribute("folded", "0")) != 0;
         c->grid->bordercolor = ParseColorAttribute(node, "bordercolor", g_bordercolor_default);
-        c->grid->user_grid_outer_spacing = std::clamp(
-            wxAtoi(node->GetAttribute("outerspacing", wxString() << g_usergridouterspacing_default)),
-            0, g_max_grid_outer_spacing);
+        c->grid->user_grid_outer_spacing =
+            std::clamp(wxAtoi(node->GetAttribute("outerspacing",
+                                                 wxString() << g_usergridouterspacing_default)),
+                       0, g_max_grid_outer_spacing);
     }
 
     static int CountCol(const wxString &s) {
@@ -933,6 +940,7 @@ struct System {
             for (auto &redoitem : doc->redolist) { redoitem->clone->ImageRefCount(); }
         }
         if (cellclipboard) { cellclipboard->ImageRefCount(); }
+        for (auto &[name, reg] : registers) { reg.value->ImageRefCount(); }
         if (lastimage != nullptr) { lastimage->trefc++; }
         std::erase_if(imagelist, [](const unique_ptr<Image> &image) { return image->trefc == 0; });
     }
@@ -947,39 +955,36 @@ struct System {
         dc.DrawBitmap(*bm, x, y);
     }
 
-    #ifdef ENABLE_WXPDFDOC
-        // wxPdfDC ignores wxBitmap::GetScaleFactor() and sizes images by their pixel size, but
-        // it honors the DC's user scale, so shrink the user scale instead of the pixels.
-        static void DrawBitmapPdf(wxPdfDC &dc, const wxBitmap &bm, int x, int y, double f) {
-            double sx, sy;
-            dc.GetUserScale(&sx, &sy);
-            dc.SetUserScale(sx / f, sy / f);
-            dc.DrawBitmap(bm, wxRound(x * f), wxRound(y * f));
-            dc.SetUserScale(sx, sy);
-        }
+#ifdef ENABLE_WXPDFDOC
+    // wxPdfDC ignores wxBitmap::GetScaleFactor() and sizes images by their pixel size, but
+    // it honors the DC's user scale, so shrink the user scale instead of the pixels.
+    static void DrawBitmapPdf(wxPdfDC &dc, const wxBitmap &bm, int x, int y, double f) {
+        double sx, sy;
+        dc.GetUserScale(&sx, &sy);
+        dc.SetUserScale(sx / f, sy / f);
+        dc.DrawBitmap(bm, wxRound(x * f), wxRound(y * f));
+        dc.SetUserScale(sx, sy);
+    }
 
-        #ifndef __WXMSW__
-            static void ImageDraw(wxBitmap *bm, wxPdfDC &dc, int x, int y,
-                                  const Image *image = nullptr) {
-                DrawBitmapPdf(dc, *bm, x, y, bm->GetScaleFactor());
+    #ifndef __WXMSW__
+    static void ImageDraw(wxBitmap *bm, wxPdfDC &dc, int x, int y, const Image *image = nullptr) {
+        DrawBitmapPdf(dc, *bm, x, y, bm->GetScaleFactor());
+    }
+    #else
+    static void ImageDraw(wxBitmap *bm, wxPdfDC &dc, int x, int y, const Image *image = nullptr) {
+        // Image::Display() pre-scales the bitmap on wxMSW, so decode the original
+        // pixels again to avoid blurry images in the PDF.
+        if (image != nullptr) {
+            auto original = ConvertBufferToWxBitmap(image->data, imagetypes.at(image->type).first);
+            if (original.IsOk()) {
+                const double f =
+                    static_cast<double>(original.GetWidth()) / std::max(1, bm->GetWidth());
+                DrawBitmapPdf(dc, original, x, y, f);
+                return;
             }
-        #else
-            static void ImageDraw(wxBitmap *bm, wxPdfDC &dc, int x, int y,
-                                  const Image *image = nullptr) {
-                // Image::Display() pre-scales the bitmap on wxMSW, so decode the original
-                // pixels again to avoid blurry images in the PDF.
-                if (image != nullptr) {
-                    auto original =
-                        ConvertBufferToWxBitmap(image->data, imagetypes.at(image->type).first);
-                    if (original.IsOk()) {
-                        const double f = static_cast<double>(original.GetWidth()) /
-                                         std::max(1, bm->GetWidth());
-                        DrawBitmapPdf(dc, original, x, y, f);
-                        return;
-                    }
-                }
-                dc.DrawBitmap(*bm, x, y);
-            }
-        #endif
+        }
+        dc.DrawBitmap(*bm, x, y);
+    }
     #endif
+#endif
 };
