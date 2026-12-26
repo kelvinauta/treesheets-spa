@@ -197,6 +197,10 @@ Each row shows the key and a miniature of the copied cells, including images, fo
 and nested grids. Large grids show their top left corner. Sizes are columns × rows.
 Macros and special registers show text. The latest changes are highlighted.
 
+Click a register to put it after the cursor, or `Shift+click` to put it before. A count
+works as with `p` and `P`. In Insert, search and command prompts, clicking inserts the
+register's text at the cursor. After `"`, click a register to choose it for the next operator.
+
 `g"`, `:reg` or `:registers` opens the register list with contents and dimensions. Enter
 puts the selected register after the cursor, Shift+Enter before. To pick a register before
 an operator, press `"` then Tab. In Insert, search and command prompts, `Ctrl-R` followed

@@ -511,6 +511,21 @@ struct TSCanvas : public wxScrolledCanvas {
         }
     }
 
+    void UseRegister(int id, bool before) {
+        auto &vim = doc->vim;
+        if (vim.insertingreg || vim.prefix == '"') {
+            EditKey(id);
+        } else if (vim.Typing() || !vim.prompt.empty()) {
+            EditKey(18);
+            EditKey(id);
+        } else {
+            if (vim.op || vim.prefix || !vim.hints.empty()) { EditKey(27); }
+            EditKey('"');
+            EditKey(id);
+            EditKey(before ? 'P' : 'p');
+        }
+    }
+
     void OnHook(wxKeyEvent &ke) {
         int k = ke.GetKeyCode();
         if (ke.GetModifiers() == wxMOD_CONTROL && k == 'M') {

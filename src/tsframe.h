@@ -49,6 +49,24 @@ struct RegisterPanel : wxVListBox {
         bool changed {false};
     };
     vector<Row> rows;
+    int hovered {wxNOT_FOUND}, pressed {wxNOT_FOUND};
+
+    bool AcceptsFocus() const override { return false; }
+
+    void Hover(int i) {
+        if (i == hovered) { return; }
+        if (hovered != wxNOT_FOUND) { RefreshRow(hovered); }
+        hovered = i;
+        if (i == wxNOT_FOUND) {
+            SetCursor(wxNullCursor);
+            UnsetToolTip();
+        } else {
+            SetCursor(wxCursor(wxCURSOR_HAND));
+            SetToolTip(
+                _("Click to put after, Shift+click to put before. While typing, insert text."));
+            RefreshRow(i);
+        }
+    }
 
     wxSize PreviewSize(size_t i) const {
         auto &bm = rows[i].bitmap;
@@ -72,15 +90,21 @@ struct RegisterPanel : wxVListBox {
     void OnDrawBackground(wxDC &dc, const wxRect &rect, size_t i) const override {
         auto bg = GetBackgroundColour();
         bool dark = bg.GetLuminance() < 0.5;
-        if (rows[i].changed) {
-            bg = wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT)
-                     .ChangeLightness(dark ? 55 : 175);
+        auto accent = wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT);
+        if (i == hovered) {
+            bg = accent.ChangeLightness(dark ? 70 : 158);
+        } else if (rows[i].changed) {
+            bg = accent.ChangeLightness(dark ? 55 : 175);
         } else if (i % 2) {
             bg = bg.ChangeLightness(dark ? 105 : 96);
         }
         dc.SetPen(*wxTRANSPARENT_PEN);
         dc.SetBrush(wxBrush(bg));
         dc.DrawRectangle(rect);
+        if (i == hovered) {
+            dc.SetBrush(wxBrush(accent));
+            dc.DrawRectangle(rect.x, rect.y, FromDIP(3), rect.height);
+        }
     }
 
     void OnDrawItem(wxDC &dc, const wxRect &rect, size_t i) const override {
@@ -1034,14 +1058,40 @@ struct TSFrame : wxFrame {
             wxAuiPaneInfo().Name("notebook").Caption("Notebook").CenterPane().PaneBorder(false));
         registers =
             new RegisterPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
-        registers->DisableFocusFromKeyboard();
-        registers->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) { ReFocus(); });
-        registers->Bind(wxEVT_LEFT_DCLICK, [this](wxMouseEvent &) { ReFocus(); });
+        registers->Bind(wxEVT_MOTION, [this](wxMouseEvent &e) {
+            registers->Hover(registers->GetClientRect().Contains(e.GetPosition())
+                                 ? registers->VirtualHitTest(e.GetY())
+                                 : wxNOT_FOUND);
+        });
+        registers->Bind(wxEVT_LEAVE_WINDOW,
+                        [this](wxMouseEvent &) { registers->Hover(wxNOT_FOUND); });
+        registers->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &e) {
+            registers->pressed = registers->VirtualHitTest(e.GetY());
+            if (registers->pressed != wxNOT_FOUND) { registers->CaptureMouse(); }
+        });
+        registers->Bind(wxEVT_MOUSE_CAPTURE_LOST,
+                        [this](wxMouseCaptureLostEvent &) { registers->pressed = wxNOT_FOUND; });
+        registers->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &e) {
+            if (registers->HasCapture()) { registers->ReleaseMouse(); }
+            int i = std::exchange(registers->pressed, wxNOT_FOUND);
+            if (i == wxNOT_FOUND || !registers->GetClientRect().Contains(e.GetPosition()) ||
+                i != registers->VirtualHitTest(e.GetY())) {
+                return;
+            }
+            if (auto *canvas = GetCurrentTab()) {
+                canvas->SetFocus();
+                canvas->UseRegister(registers->rows[i].item.id, e.ShiftDown());
+            }
+        });
+        registers->Bind(wxEVT_LEFT_DCLICK, [](wxMouseEvent &) {});
         registers->Bind(wxEVT_SHOW, [this](wxShowEvent &e) {
             GetMenuBar()->Check(A_REGISTERPANEL, e.IsShown());
             if (e.IsShown()) {
                 UpdateRegisters(true);
             } else {
+                if (registers->HasCapture()) { registers->ReleaseMouse(); }
+                registers->Hover(wxNOT_FOUND);
+                registers->pressed = wxNOT_FOUND;
                 registers->Clear();
                 registers->rows.clear();
                 clipboard[0].clear();
@@ -1754,14 +1804,7 @@ struct TSFrame : wxFrame {
             UpdateStatus(doc.selected, true);
             canvas->ShowTrail();
         } else if (kind == A_REGISTERS) {
-            if (doc.vim.Typing()) {
-                canvas->EditKey(18);
-                canvas->EditKey(id);
-            } else {
-                canvas->EditKey('"');
-                canvas->EditKey(id);
-                canvas->EditKey(shift ? 'P' : 'p');
-            }
+            canvas->UseRegister(id, shift);
         } else if (kind == A_TAGS) {
             SetStatus(doc.TagSet(id));
             doc.vim.External();
@@ -2722,6 +2765,8 @@ struct TSFrame : wxFrame {
                 if (row.changed) { latest = int(next.size()) - 1; }
             }
             if (latest < 0 && rows.size() == next.size()) { return; }
+            registers->Hover(wxNOT_FOUND);
+            registers->pressed = wxNOT_FOUND;
             rows = std::move(next);
             registers->SetItemCount(rows.size());
             registers->SetSelection(latest);

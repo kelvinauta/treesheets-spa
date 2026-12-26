@@ -701,6 +701,12 @@ msgstr "Borrar texto de reemplazo"
 msgid "Clear search"
 msgstr "Borrar búsqueda"
 
+msgid ""
+"Click to put after, Shift+click to put before. While typing, insert text."
+msgstr ""
+"Clic para pegar después, Mayús+clic para pegar antes. Al escribir, se "
+"inserta el texto del registro."
+
 msgid "Clipboard"
 msgstr "Portapapeles"
 

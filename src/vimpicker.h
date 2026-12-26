@@ -393,7 +393,8 @@ struct VimPicker : wxDialog {
             _("gUiw capitalizes a word. In Visual use u or U."));
         add("Ctrl-W   Ctrl-U", _("Erase a word or back to the start"));
         group = _("Registers");
-        add("Alt-R", _("Show or hide the register panel"));
+        add("Alt-R", _("Show or hide the register panel"),
+            _("Click to put after, Shift+click to put before. While typing, insert text."));
         add("g\"   :reg", _("Inspect registers and choose one to put"),
             _("Enter puts after, Shift+Enter before. Use :reg a to find a. A macro is shown as "
               "keystrokes, not executed."));
