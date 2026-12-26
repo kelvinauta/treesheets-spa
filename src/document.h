@@ -916,20 +916,21 @@ struct Document {
             }
         }
         if (view == drawroot) {
-            if (zoomiftiny) { ZoomTiny(); }
             UpdateLayout();
             ScrollIfSelectionOutOfView();
             canvas->Refresh();
         } else {
             Zoom(view->Depth() - static_cast<int>(drawpath.size()));
-            if (zoomiftiny) { ZoomTiny(); }
         }
-    }
-
-    void ZoomTiny() {
-        if (auto *c = selected.GetCell(); c != nullptr && c->tiny) {
-            Zoom(1);  // seems to leave selection box in a weird location?
-            if (selected.GetCell() != c) { ZoomTiny(); }
+        if (!zoomiftiny) { return; }
+        if (auto *c = selected.GetCell(); c && c->tiny && c->parent != currentdrawroot) {
+            Zoom(c->parent->Depth(), true, false);
+            auto size = canvas->GetClientSize();
+            auto r = CellRect(c);
+            canvas->Scroll(max(0, r.x - max(0, size.x - r.width) / 2),
+                           max(0, r.y - max(0, size.y - r.height) / 2));
+            UpdateViewport();
+            HoverUnderPointer();
         }
     }
 
@@ -2379,7 +2380,7 @@ struct Document {
 
             auto *c = selected.ThinExpand(this);
             if (c == nullptr) {
-                selected.Wrap(this);
+                if (auto error = selected.Wrap(this); !error.empty()) { return error; }
                 c = selected.GetCell();
                 safe = false;
             }

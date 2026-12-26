@@ -302,8 +302,7 @@ struct TSCanvas : public wxScrolledCanvas {
         auto msg = vim.message;
         if (msg.empty() && (!vim.pending.empty() || vim.insertingreg)) { msg = vim.Hint(); }
         if (msg.empty() && vim.Selecting() && !doc->selected.TextEdit()) {
-            msg << doc->selected.xs << " × " << doc->selected.ys << "    "
-                << _("o swap ends   Alt+hjkl move   Ctrl-Z undo   Esc finish");
+            msg << doc->selected.xs << " × " << doc->selected.ys;
         }
         if (msg.empty() && doc->selected.grid) {
             auto *p = doc->selected.grid->cell;

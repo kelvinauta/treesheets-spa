@@ -299,8 +299,9 @@ struct VimPicker : wxDialog {
             _("f marks visible cells across grids. F stays in this grid. Type the letters on the "
               "target. Backspace corrects a letter; Esc cancels. Ctrl-O jumps back."));
         add("0   ^   $", _("First, first occupied, last column"));
-        add("gg   G   :5", _("First, last or numbered row"),
-            _("5G, 5gg and :5 jump to row five in the current grid."));
+        add("gg   G   :5", _("First or last cell in the document"),
+            _("5G and 5gg go to row five of the root grid. :5 stays in this grid. Ctrl-O returns "
+              "to the previous position."));
         add("gs   :cells", _("Jump by label or parent name"),
             _("Search the entire document, including folds. Ctrl-O returns to the starting cell."));
         add("ma   'a   ''", _("Mark a cell, visit it, jump back"),
@@ -318,6 +319,8 @@ struct VimPicker : wxDialog {
         add("za   zo   zc", _("Toggle, open or close a fold"));
         add("zM   zR", _("Close or open all folds in this grid"));
         group = _("Structure");
+        add("+h +j +k +l   ++", _("Insert columns, rows or both"),
+            _("10+l adds ten columns on the right. 10+j adds ten rows below. 10++ does both."));
         add("o O   go gO", _("New row below/above or column right/left"),
             _("3o inserts three rows. Start typing immediately, or Ctrl-C to cancel."));
         add("Alt+h Alt+j Alt+k Alt+l", _("Swap cells across grids"),
@@ -330,10 +333,14 @@ struct VimPicker : wxDialog {
             _("Vjjg> moves three rows under the cell above. g< moves a row just below its "
               "parent."));
         add("gJ   gK", _("Move rows down or up"));
-        add(">>   <<", _("Increase or decrease the selected font size"),
-            _("3>> increases the size by three steps. In Visual mode use > or < once. Children "
-              "keep their size."));
-        add("gw   :wrap", _("Wrap a block and name its parent"));
+        add(">>   >j   >ig", _("Group cells under an untitled parent"),
+            _(">j groups two cells vertically. >ig groups the grid. vjl> groups a 2 × 2 block. "
+              "3>> adds three levels. Use i to name the parent."));
+        add("<<   <", _("Replace empty parents with their children"),
+            _("E<< ungroups from inside. 3<< removes up to three nested parents. In Visual mode "
+              "use > or < once."));
+        add("F9   :wrap", _("Wrap a block and name its parent"));
+        add("Ctrl-Shift-PgUp/PgDn", _("Increase or decrease the selected font size"));
         add("Space   :check", _("Add, tick or remove a checkbox"));
         add("v   V   gc   Ctrl-V", _("Select cells, rows or columns"),
             _("vjl selects a 2 × 2 block. Vj selects two rows. 3gc selects three columns."));

@@ -46,10 +46,10 @@ struct Selection {
         wxCursor c(doc->hovercursor != wxCURSOR_NONE ? doc->hovercursor
                    : edit                            ? wxCURSOR_IBEAM
                                                      : wxCURSOR_ARROW);
-        #ifdef WIN32
+#ifdef WIN32
         // this changes the cursor instantly, but gets overridden by the local window cursor
         ::SetCursor((HCURSOR)c.GetHCURSOR());
-        #endif
+#endif
         // this doesn't change the cursor immediately, only on mousemove.
         // Outside of text editing, go back to the inherited default cursor: on wxGTK, the stock
         // arrow has GTK's cursor theme size, which can be larger than the desktop's (e.g. XFCE
@@ -384,27 +384,42 @@ struct Selection {
         doc->RefreshSelect(before);
     }
 
-    wxString Wrap(Document *doc) {
+    wxString Wrap(Document *doc, int levels = 1, bool edit = true) {
         if (Thin()) { return treesheets::Document::NoThin(); }
+        int depth = 0, leaves = 0;
+        loop(j, ys) loop(i, xs) grid->C(x + i, y + j)->MaxDepthLeaves(0, depth, leaves);
+        if (grid->cell->Depth() + depth + levels >= g_max_depth) { return _("Grid too large."); }
         grid->cell->AddUndo(doc, *this, false);
-        Cell *np = grid->CloneSel(*this).release();
+        auto np = grid->CloneSel(*this);
         np->grid->CloneStyleFrom(grid.get());
-        grid->C(x, y)->text.SetText(".");  // avoid this cell getting deleted
-        if (xs > 1) {
-            Selection s(grid, x + 1, y, xs - 1, ys);
-            grid->MultiCellDeleteSub(doc, s);
+        auto &first = grid->C(x, y);
+        np->text.relsize = first->text.relsize;
+        np->CloneStyleFrom(first.get());
+        loop(i, levels - 1) {
+            auto outer = make_unique<Cell>(nullptr, np.get(), CT_DATA, make_shared<Grid>(1, 1));
+            outer->text.relsize = np->text.relsize;
+            outer->grid->CloneStyleFrom(grid.get());
+            outer->grid->colwidths[0] = grid->colwidths[x];
+            np->parent = outer.get();
+            outer->grid->C(0, 0) = std::move(np);
+            np = std::move(outer);
         }
-        if (ys > 1) {
-            Selection s(grid, x, y + 1, 1, ys - 1);
-            grid->MultiCellDeleteSub(doc, s);
-        }
-        Cell *old = grid->C(x, y).get();
-        np->text.relsize = old->text.relsize;
-        np->CloneStyleFrom(old);
-        grid->C(x, y).reset(np);
         np->parent = grid->cell;
+        first = std::move(np);
+        bool cols =
+            ys == grid->ys && xs > 1 && (x + xs == grid->xs || grid->C(x + xs, y)->HasContent());
+        bool rows =
+            xs == grid->xs && ys > 1 && (y + ys == grid->ys || grid->C(x, y + ys)->HasContent());
+        if (cols) { grid->DeleteCells(x + 1, -1, 1 - xs, 0); }
+        if (rows) { grid->DeleteCells(-1, y + 1, 0, 1 - ys); }
+        loop(j, rows ? 1 : ys) loop(i, cols ? 1 : xs) {
+            if (!i && !j) { continue; }
+            auto &c = grid->C(x + i, y + j);
+            c->Clear();
+            c->note.clear();
+        }
         xs = ys = 1;
-        EnterEdit(doc, MaxCursor(), MaxCursor());
+        if (edit) { EnterEdit(doc); }
         doc->UpdateLayout();
         doc->canvas->Refresh();
         return wxEmptyString;

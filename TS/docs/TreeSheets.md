@@ -54,7 +54,9 @@ continues into the next branch along the same axis. `3j` takes three steps down.
 
 `H J K L` move in the same directions within the current grid. For example, `J` goes to
 the next row even when the current cell has children below it. At the outer edge, movement
-wraps to the other end of the same row or column. Visual selections and operator motions
+wraps to the other end of the same row or column. Use a count to stop at the edge instead:
+`10L` moves up to ten columns right. Counts also work across grids (`10j`), in reading
+order (`10t`) and between occupied cells (`10w`). Visual selections and operator motions
 stop at the grid boundary. Macros do not wrap.
 
 `e` enters the last child visited, opening the grid if folded. `E` goes to the parent from
@@ -75,11 +77,16 @@ type. Backspace removes a letter and `Esc` cancels. `Ctrl-O` returns from a jump
 by label, note or parent to distinguish repeated names. Enter jumps to the chosen cell,
 opening its ancestors if needed. `Ctrl-O` returns to where you started.
 
-`0 ^ $` go to the first, first occupied or last column. `gg G` go to the first or last row;
-`5G`, `5gg` and `:5` go to row five. `Ctrl-D Ctrl-U` move half a screen, `Ctrl-F Ctrl-B` a
-screen. `zt zz zb` scroll the cell to the top, middle or bottom. `Tab` zooms in toward the
-selection; `Shift+Tab` zooms out. `zi zu` do the same. Zoom changes the view, not the
-document. In Insert, Tab and Shift+Tab still move between cells.
+`0 ^ $` go to the first, first occupied or last column. `gg` jumps to the first cell of the
+sheet. `G` jumps to the last cell in reading order, following open child grids. Both work
+from inside a label or a zoomed branch. `Ctrl-O` jumps back. `5G` and `5gg` go to row five
+of the root grid; `:5` stays in the current grid. Visual selections and operators such as
+`dG` stay within their grid.
+
+`Ctrl-D Ctrl-U` move half a screen, `Ctrl-F Ctrl-B` a screen. `zt zz zb` scroll the cell
+to the top, middle or bottom. `Tab` zooms in toward the selection; `Shift+Tab` zooms out.
+`zi zu` do the same. Zoom changes the view, not the document. In Insert, Tab and Shift+Tab
+still move between cells.
 
 `]f` followed by a character finds the next label in this row beginning with it. `[f`
 searches backwards. For example, `]fa` finds the next label starting with a. `]t [t` stop
@@ -94,6 +101,11 @@ the previous jump. `gi` resumes the last insertion.
 STRUCTURAL EDITING
 ------------------
 
+`+h +l` insert columns to the left or right. `+k +j` insert rows above or below. The
+cursor stays on the original cell in Normal mode. `10+l4+j` adds ten columns and four
+rows. `10++` adds ten columns to the right and ten rows below in one undo step. To grow
+a single cell into a 10 × 10 grid, use `9++`.
+
 `o O` insert a row below or above and start typing in the same column. `go gO` insert a
 column to the right or left. `gJ gK` move whole rows down or up.
 
@@ -107,11 +119,21 @@ A Visual selection moves as a block within its grid and stays selected. For exam
 
 `g>` moves a row under the cell immediately above, appending to existing children. `g<`
 promotes it to just below the parent. Both keep the other columns and the nested grids.
-Use `3g>` for three rows or `Vjjg>` to select them first. `gw` wraps a selection in a new
-parent and starts typing its name. `Space` cycles the task checkbox.
+Use `3g>` for three rows or `Vjjg>` to select them first. `Space` cycles the task checkbox.
 
-`>>` increases the selected font size; `<<` decreases it. `3>>` increases it by three
-steps. In Visual mode press `>` or `<` once. Children keep their own sizes.
+`>>` groups the current cell under an untitled parent and stays in Normal mode. Press `i`
+to name the parent or `e` to enter it. `3>>` adds three levels at once. Use `>` with a
+motion to include both endpoints: `>j` groups two cells vertically, `>2l` three horizontally.
+`>ir`, `>ic` and `>ig` group a row, a column or the entire grid. `vjl>` groups a 2 × 2 block.
+`F9` or `:wrap` groups the selection and immediately starts editing the parent label.
+
+`<<` replaces the parent with its children. From inside, use `E<<`. The children keep their
+layout; rows and columns are inserted as needed to avoid overwriting neighbors. `3<<`
+removes up to three levels along a chain of single children. A block ends the chain. Parents
+with a label, image, note or formula are protected. In Visual mode, `>` groups the selection
+and `<` ungroups the selected parents. Each command is one undo step.
+
+`Ctrl-Shift-PgUp` and `Ctrl-Shift-PgDn` change the selected text size without resizing children.
 
 `v` or `Ctrl-V` selects a rectangle, `V` whole rows, `gc` whole columns. `3v` starts with
 three adjacent cells, `3V` three rows and `3gc` three columns. Repeat the selection key to
@@ -144,6 +166,7 @@ TEXT EDITING
 `0 ^ $` go to the start, first nonblank or end. `h l` move by character and continue into
 the previous or next cell at the edge. `w b e` move by word, `W B E` by whitespace-delimited
 word. `w b` can cross labels; selections and operators such as `dw` stay within one label.
+A count continues across labels: `10l` moves ten characters and `3w` moves three words.
 `f F t T ; ,` find characters. `%` jumps between brackets. `gj gk` move along wrapped lines;
 `j k` leave the label and move a row. Enter or `Esc` returns to the grid.
 
@@ -182,7 +205,8 @@ cell deletions and changes, newest first. `"-` keeps deleted label text. After `
 insertion, `"/` the search, `":` the last command and `"%` the current filename. For example,
 `/` followed by `Ctrl-R a` searches for the contents of register a.
 
-`.` repeats the last edit. For example, `A!` followed by `Esc` and `j.` appends an exclamation
+`.` repeats the last edit. `3.` repeats it three times as one undo step.
+For example, `A!` followed by `Esc` and `j.` appends an exclamation
 mark to two labels. `qa` records editing keys, `q` stops, `@a` replays and `@@` repeats the
 last macro. `qA` appends to macro a. Recording and yanking share named registers: `qa`
 replaces a previous yank in a, and `"ayy` replaces a previous macro. `3@a` runs a macro

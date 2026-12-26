@@ -61,7 +61,7 @@ struct Vim {
         }
         if (insertingreg || prefix == '"') { return _("a–z  0–9  +  *  _    Tab: registers"); }
         if (prefix == 'g') {
-            return _("gg top   gs jump   gJ/K move rows   g>/< nest/promote   gw wrap   F1 more");
+            return _("gg top   gs jump   gJ/K move rows   g>/< nest/promote   F1 more");
         }
         if (prefix == 'z') {
             return _("a toggle   o open   c close   R/M all   i/u zoom   z center");
@@ -72,7 +72,7 @@ struct Vim {
         if (prefix == 'f' || prefix == 'F' || prefix == 't' || prefix == 'T') {
             return _("Type a character to find");
         }
-        if (op == '>' || op == '<') { return _(">> larger text   << smaller text"); }
+        if (Grouping()) { return _(">> group   << ungroup   ir row   ic column   ig grid"); }
         if (prefix == 'q' || prefix == '@') { return _("a–z macro   A–Z append   @@ repeat"); }
         if (prefix == 'i' || prefix == 'a') {
             return _("w word   ( [ { pairs   r row   c column   g grid");
@@ -85,6 +85,7 @@ struct Vim {
 
     bool Typing() const { return mode == Insert || mode == Replace; }
     bool Selecting() const { return mode >= Visual; }
+    bool Grouping() const { return op == '>' || op == '<'; }
     wxString Status() const {
         if (!prompt.empty()) {
             return prompt.Left(caret) + (insertingreg ? "\"" : "|") + prompt.Mid(caret);
@@ -438,12 +439,12 @@ struct Vim {
             if (k != 27) {
                 x = s.x;
                 y = s.y;
-                GridMotion(k == Up     ? 'k'
-                           : k == Down ? 'j'
-                           : k == '\r' ? 'J'
-                           : k == '\t' ? 't'
-                                       : 'T',
-                           1);
+                Motion(k == Up     ? 'k'
+                       : k == Down ? 'j'
+                       : k == '\r' ? 'J'
+                       : k == '\t' ? 't'
+                                   : 'T',
+                       1);
             }
             auto *next = s.GetCell();
             if ((k == '\t' || k == BackTab || k == '\r') && next && next != cell &&
@@ -469,7 +470,7 @@ struct Vim {
             return;
         }
         if (k == 23 || k == 21) {
-            s.cursor = k == 21 ? 0 : Word(cell->text.t, s.cursor, 'b', 1);
+            s.cursor = k == 21 ? 0 : Word(cell->text.t, s.cursor, 'b');
             k = 8;
         }
         if (k == 8 || k == 127) {
@@ -488,29 +489,34 @@ struct Vim {
         }
     }
 
-    static int Word(const wxString &t, int pos, int key, int n) {
+    void Repeat(int n, auto &position, auto step) {
+        while (n-- > 0 && !failed) {
+            auto before = position;
+            step();
+            if (position == before) { break; }
+        }
+    }
+
+    static int Word(const wxString &t, int pos, int key) {
         int len = t.size();
         auto kind = [&](int i) {
             return key < 'a' ? (wxIsspace(t[i]) ? TEXT_SPACE : TEXT_CHAR)
                              : Selection::CharType(t[i]);
         };
-        while (n-- > 0) {
-            if (key == 'b' || key == 'B') {
-                if (!pos) { break; }
-                pos--;
-                while (pos && kind(pos) == TEXT_SPACE) { pos--; }
-                while (pos && kind(pos - 1) == kind(pos)) { pos--; }
-            } else if (key == 'e' || key == 'E') {
-                if (pos + 1 >= len) { break; }
-                pos++;
-                while (pos + 1 < len && kind(pos) == TEXT_SPACE) { pos++; }
-                while (pos + 1 < len && kind(pos + 1) == kind(pos)) { pos++; }
-            } else {
-                if (pos >= len) { break; }
-                auto type = kind(pos);
-                while (pos < len && kind(pos) == type) { pos++; }
-                while (pos < len && kind(pos) == TEXT_SPACE) { pos++; }
-            }
+        if (key == 'b' || key == 'B') {
+            if (!pos) { return pos; }
+            pos--;
+            while (pos && kind(pos) == TEXT_SPACE) { pos--; }
+            while (pos && kind(pos - 1) == kind(pos)) { pos--; }
+        } else if (key == 'e' || key == 'E') {
+            if (pos + 1 >= len) { return pos; }
+            pos++;
+            while (pos + 1 < len && kind(pos) == TEXT_SPACE) { pos++; }
+            while (pos + 1 < len && kind(pos + 1) == kind(pos)) { pos++; }
+        } else if (pos < len) {
+            auto type = kind(pos);
+            while (pos < len && kind(pos) == type) { pos++; }
+            while (pos < len && kind(pos) == TEXT_SPACE) { pos++; }
         }
         return pos;
     }
@@ -709,7 +715,73 @@ struct Vim {
         Select(shape == Rows ? s.x : col, columns ? s.y : row);
     }
 
+    void Group(bool deeper, int levels) {
+        if (s.TextEdit() || doc.MultiSel()) { return Error(_("Select a cell or a block.")); }
+        if (deeper) {
+            if (auto error = s.Wrap(&doc, levels, false); !error.empty()) { return Error(error); }
+        } else {
+            auto &g = *s.grid;
+            vector<int> widths(s.xs), heights(s.ys);
+            vector<shared_ptr<Grid>> blocks;
+            loop(j, s.ys) loop(i, s.xs) {
+                auto *c = g.C(s.x + i, s.y + j).get();
+                if (!c->grid) { return Error(doc.NoGrid()); }
+                auto &block = blocks.emplace_back();
+                loop(k, levels) {
+                    if (!c->grid || c->HasHeader() || c->formula || !c->note.empty()) { break; }
+                    block = c->grid;
+                    if (block->cells.size() != 1) { break; }
+                    c = block->C(0, 0).get();
+                }
+                if (!block) { return Error(_("The parent has content.")); }
+                widths[i] = max(widths[i], block->xs);
+                heights[j] = max(heights[j], block->ys);
+            }
+            int64_t w = accumulate(widths.begin(), widths.end(), int64_t(0));
+            int64_t h = accumulate(heights.begin(), heights.end(), int64_t(0));
+            if (w > g_max_grid_cells / h) { return Error(_("Grid too large.")); }
+            int right = s.x + w, bottom = s.y + h;
+            int dx = max(0, right - g.xs), dy = max(0, bottom - g.ys);
+            for (int j = s.y; j < bottom - dy; ++j) {
+                for (int i = s.x; i < right - dx; ++i) {
+                    if (i < s.x + s.xs && j < s.y + s.ys) { continue; }
+                    auto &c = g.C(i, j);
+                    if (!c->HasContent() && !c->formula && c->note.empty()) { continue; }
+                    if (j < s.y + s.ys) {
+                        dx = max(dx, right - i);
+                    } else {
+                        dy = max(dy, bottom - j);
+                    }
+                }
+            }
+            if (int64_t(g.xs + dx) * (g.ys + dy) > g_max_grid_cells) {
+                return Error(_("Grid too large."));
+            }
+            g.cell->AddUndo(&doc, s, true);
+            if (dx) { g.InsertCells(s.x + s.xs, -1, dx, 0); }
+            if (dy) { g.InsertCells(-1, s.y + s.ys, 0, dy); }
+            for (int j = s.ys - 1; j >= 0; --j) {
+                bottom -= heights[j];
+                int left = right;
+                for (int i = s.xs - 1; i >= 0; --i) {
+                    left -= widths[i];
+                    auto &slot = g.C(left, bottom);
+                    swap(slot, g.C(s.x + i, s.y + j));
+                    auto &block = blocks[i + j * s.xs];
+                    slot->grid = block;
+                    block->cell = slot.get();
+                    block->ResetChildren();
+                    Selection dest(s.grid, left, bottom, 1, 1);
+                    block->MergeWithParent(s.grid, dest, &doc);
+                }
+            }
+        }
+        mode = Normal;
+        Select(s.x, s.y);
+    }
+
     void Operate() {
+        if (Grouping()) { return Group(op == '>', 1); }
         if (op == 1 || op == 24) {
             auto amount = (op == 1 ? 1 : -1) * max(1, count);
             int index = 0;
@@ -862,7 +934,8 @@ struct Vim {
             if (kind(x) == TEXT_SPACE) {
                 while (to < len && kind(to) == TEXT_SPACE) { to++; }
             } else {
-                to = Word(t, from, k, n - 1);
+                to = from;
+                Repeat(n - 1, to, [&] { to = Word(t, to, k); });
                 if (to < len) {
                     auto type = kind(to);
                     while (to < len && kind(to) == type) { to++; }
@@ -922,86 +995,48 @@ struct Vim {
         if (op) { Operate(); }
     }
 
-    void TextMotion(int k, int n) {
-        auto &t = s.GetCell()->text.t;
-        int len = t.size(), to = x;
-        bool inclusive = false;
-        if (op == 'c' && (k == 'w' || k == 'W') && len && !wxIsspace(t[x])) {
-            auto last = Word(t, x, k, n);
-            while (last > x && wxIsspace(t[last - 1])) { last--; }
-            to = last;
-        } else
-            switch (k) {
-                case 'h': to = max(0, x - n); break;
-                case 'l': to = min(len, x + n); break;
-                case '0': to = 0; break;
-                case '^':
-                    to = 0;
-                    while (to < len && wxIsspace(t[to])) { to++; }
-                    break;
-                case '$': to = len; break;
-                case 'e':
-                case 'E': inclusive = true; [[fallthrough]];
-                case 'b':
-                case 'B':
-                case 'w':
-                case 'W': to = Word(t, x, k, n); break;
-                case '%': {
-                    wxString pairs = "()[]{}";
-                    int i = -1;
-                    while (to < len && (i = pairs.Find(t[to])) < 0) { to++; }
-                    if (i < 0) { return Error(_("No matching pair.")); }
-                    int step = i % 2 ? -1 : 1, depth = 1;
-                    while (depth) {
-                        to += step;
-                        if (to < 0 || to >= len) { return Error(_("No matching pair.")); }
-                        depth += (t[to] == pairs[i]) - (t[to] == pairs[i ^ 1]);
-                    }
-                    inclusive = true;
-                    break;
+    void TextStep(Selection &at, int k, bool wrap, bool &inclusive) {
+        auto &t = at.GetCell()->text.t;
+        int len = t.size(), &pos = at.cursor;
+        bool left = !pos && (k == 'h' || k == 'b' || k == 'B');
+        switch (k) {
+            case 'h': pos = max(0, pos - 1); break;
+            case 'l': pos = min(len, pos + 1); break;
+            case '0': pos = 0; break;
+            case '^':
+                pos = 0;
+                while (pos < len && wxIsspace(t[pos])) { pos++; }
+                break;
+            case '$': pos = len; break;
+            case 'e':
+            case 'E': inclusive = true; [[fallthrough]];
+            case 'b':
+            case 'B':
+            case 'w':
+            case 'W': pos = Word(t, pos, k); break;
+            case '%': {
+                wxString pairs = "()[]{}";
+                int i = -1;
+                while (pos < len && (i = pairs.Find(t[pos])) < 0) { pos++; }
+                if (i < 0) { return Error(_("No matching pair.")); }
+                int step = i % 2 ? -1 : 1, depth = 1;
+                while (depth) {
+                    pos += step;
+                    if (pos < 0 || pos >= len) { return Error(_("No matching pair.")); }
+                    depth += (t[pos] == pairs[i]) - (t[pos] == pairs[i ^ 1]);
                 }
-                case ';':
-                case ',': {
-                    int step = (findkey == 'f' || findkey == 't') != (k == ',') ? 1 : -1;
-                    bool till = findkey == 't' || findkey == 'T';
-                    if (!prefix && till) { to += step; }
-                    while (n) {
-                        to += step;
-                        if (to < 0 || to >= len) { return Error(_("No matches for search.")); }
-                        if (t[to] == target) { n--; }
-                    }
-                    if (till) { to -= step; }
-                    inclusive = step > 0;
-                    break;
-                }
-                default: return Error(_("Unknown command."));
+                inclusive = true;
+                break;
             }
-        if (!op) {
-            bool left = !x && (k == 'h' || k == 'b' || k == 'B');
-            bool right = to == len && (k == 'l' || k == 'w' || k == 'W');
-            if (!Selecting() && !playing && !replaying && (left || right)) {
-                auto before = s;
-                Finish();
-                x = s.x;
-                y = s.y;
-                if (k == 'h' || k == 'l') {
-                    Travel(k, 1);
-                } else {
-                    Walk(left, 1);
-                }
-                if (s.GetCell() &&
-                    (s.EqLoc(before) || s.GetCell()->HasText() || s.GetCell()->formula)) {
-                    s.EnterEdit(&doc);
-                    doc.OnIdle();
-                    Cursor(s.EqLoc(before) ? to : left ? s.MaxCursor() - 1 : 0);
-                }
-                return;
-            }
-            return Cursor(to);
+            default: return Error(_("Unknown command."));
         }
-        s.cursor = min(x, to);
-        s.cursorend = min(max(x, to) + inclusive, len);
-        Operate();
+        bool right = pos == len && (k == 'l' || k == 'w' || k == 'W');
+        if (op || Selecting() || playing || replaying || !(left || right)) { return; }
+        auto before = at;
+        GridStep(at, k == 'W' ? 'w' : k == 'B' ? 'b' : k, wrap);
+        if (at.EqLoc(before)) { return; }
+        at.textedit = at.GetCell()->HasText() || at.GetCell()->formula;
+        at.cursor = left ? max(0, at.MaxCursor() - 1) : 0;
     }
 
     void Branch(int key, int n) {
@@ -1010,45 +1045,42 @@ struct Vim {
         mode = Normal;
         auto start = s;
         auto origin = Here();
-        while (n--) {
+        Repeat(n, s, [&] {
+            if (Typing()) { return; }
             auto *c = s.GetCell();
             if (key == 'E') {
                 auto *parent = c->parent;
-                if (!parent->parent) { break; }
+                if (!parent->parent) { return; }
                 s.grid->lastchild = {s.x, s.y};
                 doc.SetSelect(parent->parent->grid->FindCell(parent));
             } else {
                 if (!c->grid) {
-                    if (key != Child) { break; }
+                    if (key != Child) { return; }
                     if (c->Depth() >= g_max_depth) { return Error(_("Grid too large.")); }
                     doc.Action(A_ENTERGRID);
                     s.EnterEdit(&doc);
                     mode = Insert;
                     returntext = false;
-                    break;
+                    return;
                 }
                 if (key == Child && replaying) { return Error(_("Nothing to repeat.")); }
                 auto p = c->grid->lastchild;
                 doc.SetSelect(
                     {c->grid, min(p.x, c->grid->xs - 1), min(p.y, c->grid->ys - 1), 1, 1});
             }
-        }
+        });
         if (!s.EqLoc(start)) {
             Remember(std::move(origin));
             doc.ScrollOrZoom(true);
         }
     }
 
-    void Walk(bool reverse, int n, bool local = false) {
-        if (Selecting()) { return; }
-        Finish();
-        auto next = s, dest = s;
+    Selection Walk(Selection next, bool reverse, bool local, bool wrap) {
+        auto start = next;
         auto expanded = [local](const Cell *c) {
             return !local && c && c->grid && !c->grid->folded && !c->tiny;
         };
-        int matches = 0;
-        bool wrapped = false;
-        while (n && next.GetCell()) {
+        do {
             if (!reverse && expanded(next.GetCell())) {
                 next = {next.GetCell()->grid, 0, 0, 1, 1};
             } else {
@@ -1062,12 +1094,8 @@ struct Vim {
                         break;
                     }
                     if (local || g.cell == doc.currentdrawroot || !g.cell->parent) {
-                        if (playing || replaying) {
-                            failed = true;
-                            return;
-                        }
-                        if (wrapped) { return; }
-                        wrapped = true;
+                        if (!wrap) { return {}; }
+                        wrap = false;
                         next = {next.grid, reverse ? g.xs - 1 : 0, reverse ? g.ys - 1 : 0, 1, 1};
                         break;
                     }
@@ -1084,20 +1112,10 @@ struct Vim {
             }
             auto *c = next.GetCell();
             if (c && !c->TinyOrFiltered() && (c->HasContent() || !c->note.empty() || c->formula)) {
-                dest = next;
-                ++matches;
-                --n;
+                return next;
             }
-            if (next.EqLoc(s)) {
-                if (!matches) { break; }
-                n %= matches;
-                wrapped = false;
-            }
-        }
-        if (!dest.EqLoc(s)) {
-            Remember(Here());
-            doc.SetSelect(dest);
-        }
+        } while (!next.EqLoc(start));
+        return {};
     }
 
     void MoveRows(int delta) {
@@ -1242,162 +1260,201 @@ struct Vim {
         return at;
     }
 
-    void Travel(int key, int n, bool move = false) {
-        Selection dest(s.grid, s.x, s.y, 1, 1);
+    void MoveCell(int key, int n) {
+        auto dest = s;
         bool crossed = false, saved = false;
-        while (n--) {
-            auto next = Neighbor(dest, key, !move && !playing && !replaying);
+        Repeat(n, dest, [&] {
+            auto next = Neighbor(dest, key, false);
             if (!next.grid || next.EqLoc(dest)) {
                 if (playing || replaying) { failed = true; }
-                break;
+                return;
             }
-            bool branch = dest.grid != next.grid;
-            crossed |= branch;
-            if (move) {
-                auto &a = dest.grid->C(dest.x, dest.y);
-                auto &b = next.grid->C(next.x, next.y);
-                if (branch) {
-                    bool related = a->IsParentOf(b.get()) || b->IsParentOf(a.get());
-                    if (!related && a->Depth() != b->Depth()) {
-                        auto *higher = a->Depth() < b->Depth() ? a.get() : b.get();
-                        int depth = 0, leaves = 0;
-                        higher->MaxDepthLeaves(0, depth, leaves);
-                        if (depth + max(a->Depth(), b->Depth()) > g_max_depth) {
-                            return Error(_("Grid too large."));
-                        }
-                    }
-                    Selection scope;
-                    scope.Merge(dest, next);
-                    int zoom = scope.grid->cell->Depth() - int(doc.drawpath.size());
-                    if (zoom < 0) {
-                        doc.Zoom(zoom);
-                        doc.SetSelect(dest);
-                    }
-                    scope.grid->cell->AddUndo(&doc, scope, true);
-                    saved = false;
-                    if (related) { swap(a->grid, b->grid); }
-                    swap(a, b);
-                    if (related) {
-                        if (a->grid) { a->grid->ReParent(a.get()); }
-                        if (b->grid) { b->grid->ReParent(b.get()); }
-                    }
-                    a->parent = dest.grid->cell;
-                    b->parent = next.grid->cell;
-                    a->ResetChildren();
-                    b->ResetChildren();
-                    a->ResetLayout();
-                    b->ResetLayout();
-                } else {
-                    if (!saved) {
-                        dest.grid->cell->AddUndo(&doc, Selection(), false);
-                        saved = true;
-                    }
-                    swap(a, b);
-                    if (dest.x != next.x) {
-                        a->Reset();
-                        b->Reset();
+            auto &a = dest.grid->C(dest.x, dest.y);
+            auto &b = next.grid->C(next.x, next.y);
+            if (dest.grid != next.grid) {
+                crossed = true;
+                bool related = a->IsParentOf(b.get()) || b->IsParentOf(a.get());
+                if (!related && a->Depth() != b->Depth()) {
+                    auto *higher = a->Depth() < b->Depth() ? a.get() : b.get();
+                    int depth = 0, leaves = 0;
+                    higher->MaxDepthLeaves(0, depth, leaves);
+                    if (depth + max(a->Depth(), b->Depth()) > g_max_depth) {
+                        return Error(_("Grid too large."));
                     }
                 }
-                doc.SetSelect(next);
-                if (n && key >= 'a') {
-                    next.grid->cell->ResetLayout();
-                    doc.UpdateLayout();
+                Selection scope;
+                scope.Merge(dest, next);
+                int zoom = scope.grid->cell->Depth() - int(doc.drawpath.size());
+                if (zoom < 0) {
+                    doc.Zoom(zoom);
+                    doc.SetSelect(dest);
                 }
+                scope.grid->cell->AddUndo(&doc, scope, true);
+                saved = false;
+                if (related) { swap(a->grid, b->grid); }
+                swap(a, b);
+                if (related) {
+                    if (a->grid) { a->grid->ReParent(a.get()); }
+                    if (b->grid) { b->grid->ReParent(b.get()); }
+                }
+                a->parent = dest.grid->cell;
+                b->parent = next.grid->cell;
+                a->ResetChildren();
+                b->ResetChildren();
+                a->ResetLayout();
+                b->ResetLayout();
+            } else {
+                if (!saved) {
+                    dest.grid->cell->AddUndo(&doc, Selection(), false);
+                    saved = true;
+                }
+                swap(a, b);
+                if (dest.x != next.x) {
+                    a->Reset();
+                    b->Reset();
+                }
+            }
+            doc.SetSelect(next);
+            if (n > 1 && key >= 'a') {
+                next.grid->cell->ResetLayout();
+                doc.UpdateLayout();
             }
             dest = next;
-        }
-        if (!move && crossed && !s.EqLoc(dest)) { Remember(Here()); }
-        if (move && saved) { dest.grid->cell->ResetLayout(); }
-        doc.SetSelect(dest);
-        x = dest.x;
-        y = dest.y;
+        });
+        if (saved) { dest.grid->cell->ResetLayout(); }
         if (crossed) { doc.ScrollOrZoom(true); }
     }
 
-    void GridMotion(int k, int n) {
-        auto &g = *s.grid;
-        int cx = x, cy = y;
-        if (!op && !Selecting()) {
-            if (k == 'h' || k == 'j' || k == 'k' || k == 'l' || k == 'H' || k == 'J' || k == 'K' ||
-                k == 'L' || k == 't' || k == 'T') {
-                return Travel(k, n);
-            }
-            if (k == 'w' || k == 'b' || k == 'W' || k == 'B') {
-                return Walk(k == 'b' || k == 'B', n, k == 'W' || k == 'B');
-            }
-        }
-        if (k == 'H' || k == 'J' || k == 'K' || k == 'L' || k == 'W' || k == 'B') {
-            k += 'a' - 'A';
-        }
-        if (op && (k == 't' || k == 'T')) { k = k == 't' ? 'l' : 'h'; }
+    void GridStep(Selection &at, int k, bool wrap) {
+        auto &g = *at.grid;
+        bool local = op || Selecting();
+        Selection next;
         switch (k) {
-            case 'h':
-            case 'l':
-            case 'j':
-            case 'k': {
-                int dx = (k == 'l') - (k == 'h');
-                int dy = (k == 'j') - (k == 'k');
-                for (int i = x + dx, j = y + dy; i >= 0 && i < g.xs && j >= 0 && j < g.ys;
-                     i += dx, j += dy) {
-                    cx = i;
-                    cy = j;
-                    if (!--n) { break; }
-                }
-                if (op && (k == 'k' || k == 'j') && cy == y) { return; }
-                if (op && k == 'l' && n) { cx++; }
-                break;
-            }
-            case '0': cx = 0; break;
+            case '0': at.x = 0; return;
             case '^':
-                cx = 0;
-                while (cx + 1 < g.xs && !g.C(cx, cy)->HasContent()) { cx++; }
-                break;
-            case '$': cx = g.xs - 1; break;
-            case 'g': cy = n - 1; break;
-            case 'G': cy = count || multiplier ? n - 1 : g.ys - 1; break;
-            case 't':
-            case 'T': {
-                auto total = g.xs * g.ys;
-                int i = clamp(y * g.xs + x + (k == 'T' ? -n : n), 0, total - 1);
-                cx = i % g.xs;
-                cy = i / g.xs;
-                break;
-            }
-            case ';':
-            case ',': {
-                int step = (findkey == 'f' || findkey == 't') != (k == ',') ? 1 : -1;
-                bool till = findkey == 't' || findkey == 'T';
-                if (!prefix && till) { cx += step; }
-                while (n) {
-                    cx += step;
-                    if (cx < 0 || cx >= g.xs) { return Error(_("No matches for search.")); }
-                    auto &label = g.C(cx, y)->text.t;
-                    if (!label.empty() && label[0] == target) { n--; }
-                }
-                if (till) { cx -= step; }
-                break;
-            }
+                at.x = 0;
+                while (at.x + 1 < g.xs && !at.GetCell()->HasContent()) { at.x++; }
+                return;
+            case '$': at.x = g.xs - 1; return;
+            case 'W':
+            case 'B':
             case 'w':
             case 'b':
-            case 'e': {
-                int i = y * g.xs + x, step = k == 'b' ? -1 : 1;
-                while (n && i + step >= 0 && i + step < g.xs * g.ys) {
-                    i += step;
-                    auto &c = g.cells[i];
-                    if (c->TinyOrFiltered() ||
-                        !(c->HasContent() || !c->note.empty() || c->formula)) {
-                        continue;
-                    }
-                    cx = i % g.xs;
-                    cy = i / g.xs;
-                    n--;
-                }
-                if (op && k == 'b' && x == cx && y == cy) { return; }
+            case 'e':
+                next = Walk(at, k == 'b' || k == 'B', local || k == 'W' || k == 'B', wrap);
                 break;
-            }
+            case 't':
+            case 'T':
+                if (local) {
+                    int i = clamp(at.y * g.xs + at.x + (k == 'T' ? -1 : 1), 0, g.xs * g.ys - 1);
+                    at.x = i % g.xs;
+                    at.y = i / g.xs;
+                    return;
+                }
+                [[fallthrough]];
+            case 'H':
+            case 'J':
+            case 'K':
+            case 'L':
+            case 'h':
+            case 'j':
+            case 'k':
+            case 'l':
+                if (local) {
+                    int dx = (k == 'l') - (k == 'h'), dy = (k == 'j') - (k == 'k');
+                    at.x = clamp(at.x + dx, 0, op && !Grouping() ? g.xs : g.xs - 1);
+                    at.y = clamp(at.y + dy, 0, g.ys - 1);
+                    return;
+                }
+                next = Neighbor(at, k, wrap);
+                break;
             default: return Error(_("Unknown command."));
         }
-        if (op) {
+        if (next.grid && !next.EqLoc(at)) {
+            at = next;
+        } else if (playing || replaying) {
+            failed = true;
+        }
+    }
+
+    void FindStep(Selection &at, int step) {
+        int &pos = at.TextEdit() ? at.cursor : at.x;
+        int limit = at.TextEdit() ? at.MaxCursor() : at.grid->xs;
+        for (pos += step; pos >= 0 && pos < limit; pos += step) {
+            auto &label = at.GetCell()->text.t;
+            if (!label.empty() && label[at.TextEdit() ? pos : 0] == target) { return; }
+        }
+        Error(_("No matches for search."));
+    }
+
+    void Motion(int k, int n) {
+        bool text = s.TextEdit();
+        bool wrap = !op && !Selecting() && !count && !playing && !replaying;
+        if (!text && (op || Selecting())) {
+            if (k == 'H' || k == 'J' || k == 'K' || k == 'L' || k == 'W' || k == 'B') {
+                k += 'a' - 'A';
+            }
+            if (op && (k == 't' || k == 'T')) { k = k == 't' ? 'l' : 'h'; }
+        }
+        Selection dest = text ? s : Selection(s.grid, x, y, 1, 1);
+        if (text) { dest.cursor = x; }
+        bool inclusive = false, crossed = false;
+        auto &g = *s.grid;
+        if (!text && (k == 'g' || k == 'G')) {
+            dest.y = k == 'G' && !count && !multiplier ? g.ys - 1 : n - 1;
+        } else if (k == ';' || k == ',') {
+            int step = (findkey == 'f' || findkey == 't') != (k == ',') ? 1 : -1;
+            bool till = findkey == 't' || findkey == 'T';
+            int &pos = text ? dest.cursor : dest.x;
+            if (till && !prefix) { pos += step; }
+            Repeat(n, dest, [&] { FindStep(dest, step); });
+            if (till) { pos -= step; }
+            inclusive = step > 0;
+        } else {
+            Repeat(n, dest, [&] {
+                if (dest.TextEdit()) {
+                    TextStep(dest, k, wrap, inclusive);
+                } else {
+                    GridStep(dest, k, wrap);
+                }
+                crossed |= dest.grid != s.grid;
+            });
+        }
+        if (failed) { return; }
+        if (!op && !Selecting() && !dest.EqLoc(s)) {
+            if (crossed || k == 'w' || k == 'b' || k == 'W' || k == 'B') { Remember(Here()); }
+            Finish();
+            doc.SetSelect({dest.grid, dest.x, dest.y, 1, 1});
+            x = dest.x;
+            y = dest.y;
+            if (crossed) { doc.ScrollOrZoom(true); }
+            if (dest.TextEdit()) {
+                s.EnterEdit(&doc);
+                doc.OnIdle();
+                Cursor(dest.cursor);
+            }
+            return;
+        }
+        if (text) {
+            int to = dest.cursor;
+            if (!op) { return Cursor(to); }
+            auto &t = s.GetCell()->text.t;
+            if (op == 'c' && (k == 'w' || k == 'W') && !t.empty() && !wxIsspace(t[x])) {
+                while (to > x && wxIsspace(t[to - 1])) { to--; }
+            }
+            s.cursor = min(x, to);
+            s.cursorend = min(max(x, to) + inclusive, s.MaxCursor());
+            return Operate();
+        }
+        int cx = dest.x, cy = dest.y;
+        if (Grouping()) {
+            if (cx == x && cy == y && (k == 'j' || k == 'k' || k == 'h' || k == 'l')) { return; }
+            ax = x;
+            ay = y;
+            mode = Visual;
+        } else if (op) {
+            if ((k == 'k' || k == 'j') && cy == y) { return; }
+            if (k == 'b' && cx == x && cy == y) { return; }
             ax = x;
             ay = y;
             mode = k == 'j' || k == 'k' || k == 'g' || k == 'G' ? Rows : Visual;
@@ -1414,7 +1471,6 @@ struct Vim {
                 ax--;
             }
         }
-        if (!op && !Selecting() && (k == 'G' || k == 'g') && cy != y) { Remember(Here()); }
         Select(cx, cy);
         if (op) { Operate(); }
     }
@@ -1428,10 +1484,10 @@ struct Vim {
         sys->darkennonmatchingcells = !sys->searchstring.empty();
         Finish();
         mode = Normal;
-        loop(i, n) {
+        Repeat(n, s, [&] {
             auto error = doc.SearchNext(false, true, backwards);
-            if (!error.empty()) { return Error(error); }
-        }
+            if (!error.empty()) { Error(error); }
+        });
         if (Here() != origin) { Remember(std::move(origin)); }
     }
 
@@ -1594,7 +1650,7 @@ struct Vim {
         }
         if (cmd == "wrap") {
             Finish();
-            message = s.Wrap(&doc);
+            if (auto error = s.Wrap(&doc); !error.empty()) { return Error(error); }
             mode = Insert;
             returntext = false;
             return;
@@ -1669,12 +1725,14 @@ struct Vim {
             if (history.empty() || history.back() != line) { history.push_back(line); }
             if (line[0] == ':') {
                 Ex(line.Mid(1));
-                if (!failed && !picker) { sys->lastcommand = line.Mid(1); }
+                if (!failed && !picker) {
+                    sys->lastcommand = line.Mid(1);
+                }
             } else {
                 Search(line.Mid(1), reverse = line[0] == '?');
             }
         } else if (k == 21 || k == 23) {
-            int start = k == 21 ? 1 : max(1, Word(prompt, caret, 'b', 1));
+            int start = k == 21 ? 1 : max(1, Word(prompt, caret, 'b'));
             prompt.Remove(start, caret - start);
             caret = start;
         } else if (k == 8) {
@@ -1741,7 +1799,8 @@ struct Vim {
             }
             return;
         }
-        if (((op == '<' || op == '>') && prefix) || (k < Forward && (op || prefix))) {
+        if (Grouping() && text) { return Error(_("Select a cell or a block.")); }
+        if ((op == '+' && prefix) || (k < Forward && (op || prefix))) {
             return Error(_("Unknown command."));
         }
         if (prefix == '"') {
@@ -1765,7 +1824,11 @@ struct Vim {
         }
         if (prefix == '[' || prefix == ']') {
             if (op || k != prefix) { return Error(_("Unknown command.")); }
-            return Walk(k == '[', n);
+            if (Selecting()) { return; }
+            Finish();
+            x = s.x;
+            y = s.y;
+            return Motion(k == '[' ? 'b' : 'w', n);
         }
         if (prefix == 'Z') {
             if (k == 'Z' || k == 'Q') { return Ex(k == 'Z' ? "x" : "q!"); }
@@ -1786,6 +1849,7 @@ struct Vim {
                     if (op) { Operate(); }
                     return;
                 }
+                if (Grouping()) { return Error(_("Select a cell or a block.")); }
                 if (!s.GetCell()) { return Error(doc.OneCell()); }
                 s.EnterEdit(&doc);
                 doc.OnIdle();
@@ -1815,7 +1879,7 @@ struct Vim {
         if (prefix == 'f' || prefix == 'F' || prefix == 't' || prefix == 'T') {
             findkey = prefix;
             target = k;
-            return text ? TextMotion(';', n) : GridMotion(';', n);
+            return Motion(';', n);
         }
         if ((prefix == 'z' && (k == 'i' || k == 'u')) ||
             (!prefix && !op && (k == '\t' || k == BackTab))) {
@@ -1858,8 +1922,26 @@ struct Vim {
             return Error(_("Unknown command."));
         }
         if (!prefix && !op && text && Selecting() && (k == 'j' || k == 'k')) { prefix = 'g'; }
+        if (!op && !Selecting() && ((prefix == 'g' && k == 'g') || (!prefix && k == 'G'))) {
+            auto grid = doc.root->grid;
+            Selection dest(grid, 0, 0, 1, 1);
+            if (count) {
+                dest.x = min(s.x, grid->xs - 1);
+                dest.y = min(n, grid->ys) - 1;
+            } else if (k == 'G') {
+                while (grid && (grid == doc.root->grid || !grid->folded)) {
+                    dest = {grid, grid->xs - 1, grid->ys - 1, 1, 1};
+                    grid = dest.GetCell()->grid;
+                }
+            }
+            if (text || !s.EqLoc(dest)) { Remember(Here()); }
+            Finish();
+            doc.Zoom(0, true);
+            doc.SetSelect(dest);
+            return doc.ScrollOrZoom(true);
+        }
         if (prefix == 'g') {
-            if (k == 'g') { return text ? TextMotion('0', 1) : GridMotion('g', n); }
+            if (k == 'g') { return Motion(text ? '0' : 'g', n); }
             if (op) { return Error(_("Unknown command.")); }
             if (k == 'c' && !text) {
                 if (!Selecting()) {
@@ -1883,9 +1965,8 @@ struct Vim {
                 picker = k == 's' ? A_CELLS : A_REGISTERS;
                 return;
             }
-            if (k == 'w') { return Ex("wrap"); }
             if (k == 'j' || k == 'k') {
-                if (!text) { return Selecting() ? GridMotion(k, n) : Walk(k == 'k', n); }
+                if (!text) { return Motion(Selecting() ? k : k == 'k' ? 'b' : 'w', n); }
                 auto &label = s.GetCell()->text;
                 vector<int> lines;
                 int at = 0;
@@ -1895,7 +1976,9 @@ struct Vim {
                 }
                 if (lines.empty()) { return; }
                 int line = upper_bound(lines.begin(), lines.end(), x) - lines.begin() - 1;
-                int dest = clamp(line + (k == 'j' ? n : -n), 0, int(lines.size()) - 1);
+                int dest = line;
+                Repeat(n, dest,
+                       [&] { dest = clamp(dest + (k == 'j' ? 1 : -1), 0, int(lines.size()) - 1); });
                 int end = dest + 1 < lines.size() ? lines[dest + 1] : s.MaxCursor();
                 return Cursor(min(lines[dest] + x - lines[line], end - 1));
             }
@@ -1941,18 +2024,26 @@ struct Vim {
             }
             if (k != 'o' && k != 'O') { return Error(_("Unknown command.")); }
         }
-        if (k == Left || k == 8) { k = 'h'; }
+        if (k == Left || (k == 8 && op != '+')) { k = 'h'; }
         if (k == Right) { k = 'l'; }
         if (k == Down) { k = 'j'; }
         if (k == Up) { k = 'k'; }
         if (k == Home) { k = '0'; }
         if (k == End) { k = '$'; }
-        if (op == '>' || op == '<' || (!op && (k == '>' || k == '<'))) {
-            if (op && k != op) { return Error(_("Unknown command.")); }
-            doc.ForEachSelection(
-                [&] { message = doc.Wheel(k == '>' ? n : -n, false, false, true, false); });
-            return;
+        if (op == '+') {
+            int cols = k == 'h' || k == 'l' || k == '+' ? n : 0;
+            int rows = k == 'j' || k == 'k' || k == '+' ? n : 0;
+            if (!cols && !rows) { return Error(_("Unknown command.")); }
+            auto &g = *s.grid;
+            if (int64_t(g.xs + cols) * (g.ys + rows) > g_max_grid_cells) {
+                return Error(_("Grid too large."));
+            }
+            g.cell->AddUndo(&doc, Selection(), false);
+            if (cols) { g.InsertCells(s.x + (k != 'h'), -1, cols, 0); }
+            if (rows) { g.InsertCells(-1, s.y + (k != 'k'), 0, rows); }
+            return Select(s.x + (k == 'h' ? n : 0), s.y + (k == 'k' ? n : 0));
         }
+        if ((!op || k == op) && (k == '>' || k == '<')) { return Group(k == '>', n); }
         if (op && k == op) {
             if (text) {
                 s.SelAll();
@@ -1964,7 +2055,7 @@ struct Vim {
             }
             return Operate();
         }
-        if (op) { return text ? TextMotion(k, n) : GridMotion(k, n); }
+        if (op) { return Motion(k, n); }
         switch (k) {
             case '\\':
                 if (playing || replaying) { return Error(_("Unknown command.")); }
@@ -1990,15 +2081,17 @@ struct Vim {
             case Forward: {
                 auto &src = k == 15 ? back : forward;
                 auto &dst = k == 15 ? forward : back;
-                while (n && !src.empty()) {
-                    auto pos = std::move(src.back());
-                    src.pop_back();
+                Repeat(n, s, [&] {
                     auto now = Here();
-                    if (now != pos && Jump(pos, false)) {
-                        dst.push_back(std::move(now));
-                        n--;
+                    while (!src.empty()) {
+                        auto pos = std::move(src.back());
+                        src.pop_back();
+                        if (now != pos && Jump(pos, false)) {
+                            dst.push_back(std::move(now));
+                            return;
+                        }
                     }
-                }
+                });
                 return;
             }
             case 1:
@@ -2141,7 +2234,7 @@ struct Vim {
                     return Operate();
                 }
                 op = 'd';
-                return text ? TextMotion('h', n) : GridMotion('h', n);
+                return Motion('h', n);
             case 's':
                 if (!Selecting() && !text && n == 1 && s.GetCell()) {
                     s.EnterEdit(&doc);
@@ -2173,13 +2266,13 @@ struct Vim {
             case 'D':
                 op = k == 'Y' ? 'y' : k == 'C' ? 'c' : 'd';
                 if (Selecting()) { return Operate(); }
-                return text ? TextMotion('$', 1) : GridMotion('$', 1);
+                return Motion('$', 1);
             case 'p':
             case 'P': return Put(k == 'p', n);
             case 'e':
             case 'E':
-                if (text) { return TextMotion(k, n); }
-                if (Selecting()) { return GridMotion(k == 'e' ? 'w' : 'b', n); }
+                if (text) { return Motion(k, n); }
+                if (Selecting()) { return Motion(k == 'e' ? 'w' : 'b', n); }
                 [[fallthrough]];
             case Child: return Branch(k, n);
             case -'h':
@@ -2194,18 +2287,18 @@ struct Vim {
                     return Error(_("Select a cell or a block to move."));
                 }
                 Finish();
-                if (!Selecting()) { return Travel(-k, n, true); }
+                if (!Selecting()) { return MoveCell(-k, n); }
                 int dx = (k == -'l' || k == -'L') - (k == -'h' || k == -'H');
                 int dy = (k == -'j' || k == -'J') - (k == -'k' || k == -'K');
                 n = min(n, dx ? (dx < 0 ? s.x : s.grid->xs - s.x - s.xs)
                               : (dy < 0 ? s.y : s.grid->ys - s.y - s.ys));
                 if (!n) { return; }
                 s.grid->cell->AddUndo(&doc, Selection(), false);
-                loop(i, n) {
+                Repeat(n, s, [&] {
                     s.grid->Move(dx, dy, s);
                     s.x += dx;
                     s.y += dy;
-                }
+                });
                 if (dx) { loop(j, s.ys) loop(i, s.grid->xs) s.grid->C(i, s.y + j)->Reset(); }
                 ax += dx * n;
                 ay += dy * n;
@@ -2234,7 +2327,7 @@ struct Vim {
                 int start = y;
                 auto grid = s.grid;
                 if (!count) { n = min(n, max(1, down ? grid->ys - y - 1 : y)); }
-                GridMotion(down ? 'j' : 'k', n);
+                Motion(down ? 'j' : 'k', n);
                 if (grid == s.grid && rows.size() == grid->ys) {
                     doc.ScrollBy(0, rows[y] - rows[start]);
                 }
@@ -2252,8 +2345,8 @@ struct Vim {
                     x = s.x;
                     y = s.y;
                 }
-                return GridMotion(k, n);
-            default: return text ? TextMotion(k, n) : GridMotion(k, n);
+                [[fallthrough]];
+            default: return Motion(k, n);
         }
     }
 
@@ -2291,40 +2384,63 @@ struct Vim {
             (k == ':' || k == '/' || k == '?' || k == 'u' || k == 18)) {
             recordable = false;
         }
-        if (prefix == 'q' || prefix == '@') {
+        bool dot = k == '.' && mode == Normal && !prefix && !op && prompt.empty();
+        if (dot || prefix == 'q' || prefix == '@') {
             int action = prefix;
             int times = max(1, count);
             Reset();
             sequence.clear();
             if (k == 27) { return; }
-            if (k == '@' && action == '@') { k = lastmacro; }
-            bool append = k >= 'A' && k <= 'Z';
-            if (append) { k += 'a' - 'A'; }
-            if (playing || k < 'a' || k > 'z') { return Error(_("Unknown command.")); }
-            if (action == 'q') {
-                if (append && sys->registers.contains(k)) {
-                    return Error(_("Register types differ."));
+            bool text = s.TextEdit();
+            vector<int> keys;
+            if (dot) {
+                if (replaying || repeat.empty()) { return Error(_("Nothing to repeat.")); }
+                if (repeattext && !text) {
+                    if (!s.GetCell()) { return Error(doc.OneCell()); }
+                    s.EnterEdit(&doc);
+                    doc.OnIdle();
+                    Cursor(0);
+                } else if (!repeattext) {
+                    Finish();
                 }
-                sys->registers.erase(k);
-                recording = k;
-                if (!append) { sys->macros[k].clear(); }
-                return;
+                keys = repeat;
+            } else {
+                if (k == '@' && action == '@') { k = lastmacro; }
+                bool append = k >= 'A' && k <= 'Z';
+                if (append) { k += 'a' - 'A'; }
+                if (playing || k < 'a' || k > 'z') { return Error(_("Unknown command.")); }
+                if (action == 'q') {
+                    if (append && sys->registers.contains(k)) {
+                        return Error(_("Register types differ."));
+                    }
+                    sys->registers.erase(k);
+                    recording = k;
+                    if (!append) {
+                        sys->macros[k].clear();
+                    }
+                    return;
+                }
+                auto it = sys->macros.find(k);
+                if (it == sys->macros.end() || it->second.empty()) {
+                    return Error(_("Empty register."));
+                }
+                lastmacro = k;
+                keys = it->second;
             }
-            auto it = sys->macros.find(k);
-            if (it == sys->macros.end() || it->second.empty()) {
-                return Error(_("Empty register."));
-            }
-            lastmacro = k;
-            playing = true;
-            auto keys = it->second;
+            auto &active = dot ? replaying : playing;
+            active = true;
             int generation = doc.undolist.empty() ? 0 : doc.undolist.back()->generation + 1;
-            while (times-- && !failed) {
+            while (times-- && !failed && (!dot || s.TextEdit() == repeattext)) {
                 for (auto key : keys) {
                     Key(key);
                     if (failed) { break; }
                 }
             }
-            playing = false;
+            active = false;
+            if (dot && !text && s.TextEdit()) {
+                Finish();
+                doc.canvas->Refresh();
+            }
             for (auto i = doc.undolist.rbegin();
                  i != doc.undolist.rend() && (*i)->generation >= generation; ++i) {
                 (*i)->generation = generation;
@@ -2354,7 +2470,9 @@ struct Vim {
                 sequence.push_back(k);
                 return;
             }
-            if (!op && !Selecting() && (k == 'd' || k == 'c' || k == 'y' || k == '>' || k == '<')) {
+            if (!op && !Selecting() &&
+                (k == 'd' || k == 'c' || k == 'y' || k == '>' || k == '<' ||
+                 (k == '+' && !s.TextEdit()))) {
                 op = k;
                 multiplier = std::exchange(count, 0);
                 pending += wxUniChar(k);
@@ -2369,34 +2487,6 @@ struct Vim {
                 prefix = k;
                 pending += wxUniChar(k);
                 sequence.push_back(k);
-                return;
-            }
-            if (!op && k == '.' && !Selecting()) {
-                auto times = max(count, 1);
-                Reset();
-                sequence.clear();
-                if (replaying || repeat.empty()) { return Error(_("Nothing to repeat.")); }
-                bool text = s.TextEdit();
-                if (repeattext && !text) {
-                    if (!s.GetCell()) { return Error(doc.OneCell()); }
-                    s.EnterEdit(&doc);
-                    doc.OnIdle();
-                    Cursor(0);
-                } else if (!repeattext) {
-                    Finish();
-                }
-                replaying = true;
-                while (times-- && !failed && s.TextEdit() == repeattext) {
-                    for (auto key : repeat) {
-                        Key(key);
-                        if (failed) { break; }
-                    }
-                }
-                replaying = false;
-                if (!text && s.TextEdit()) {
-                    Finish();
-                    doc.canvas->Refresh();
-                }
                 return;
             }
         }
