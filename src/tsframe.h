@@ -807,6 +807,7 @@ struct TSFrame : wxFrame {
                  _("&Decrease font size (CTRL+ALT+SHIFT+mousewheel)") + "\tCTRL+,");
         MyAppend(viewmenu, A_RESETFONTSIZE, _("&Reset font size") + "\tCTRL+-");
         viewmenu->AppendSeparator();
+        MyAppend(viewmenu, A_MINIMAP, _("Minimap") + "\tCTRL+M", "", wxITEM_CHECK);
         MyAppend(viewmenu, A_REGISTERPANEL, _("Register panel") + "\tALT+R", "", wxITEM_CHECK);
         MyAppend(viewmenu, A_TABS, _("Open tabs"));
         MyAppend(viewmenu, A_NEXTFILE, _("&Next tab") + "\tCTRL+TAB",
@@ -1903,6 +1904,16 @@ struct TSFrame : wxFrame {
             case A_REGISTERS:
             case A_CELLS: return Browse(ce.GetId());
             case A_KEYS: return Browse(A_KEYS, canvas->doc->vim.pending);
+            case A_MINIMAP:
+                canvas->MapHover({-1, -1});
+                canvas->showmap = !canvas->showmap;
+                canvas->minimap = wxNullBitmap;
+                canvas->maparea = {};
+                canvas->mapcells.clear();
+                canvas->mapcells.shrink_to_fit();
+                canvas->maplayout = -1;
+                canvas->Refresh();
+                return;
             case A_REGISTERPANEL:
                 aui.GetPane(registers).Show(!registers->IsShown());
                 aui.Update();
@@ -2275,6 +2286,7 @@ struct TSFrame : wxFrame {
     void UpdateDocumentMenu() {
         if (auto *canvas = GetCurrentTab()) {
             auto *menubar = GetMenuBar();
+            menubar->Check(A_MINIMAP, canvas->showmap);
             menubar->Check(A_AUTOEXPORT_HTML_NONE + canvas->doc->autohtmlexport, true);
 #ifdef ENABLE_WXPDFDOC
             menubar->Check(A_AUTOEXPORT_PDF, canvas->doc->autopdfexport);

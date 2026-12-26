@@ -88,10 +88,14 @@ to the top, middle or bottom. `Tab` zooms in toward the selection; `Shift+Tab` z
 `zi zu` do the same. Zoom changes the view, not the document. In Insert, Tab and Shift+Tab
 still move between cells.
 
-`Ctrl-M` shows or hides the minimap for this tab. The blue frame marks the visible area
+`Ctrl-M` or View → Minimap toggles the map for this tab. The blue frame marks the visible area
 and orange marks the selection. The map keeps the whole sheet in view even when you zoom
 into a child grid. A dot marks cells too small to outline. When zoomed in or short on
 detail, the map also shows the active cell and its neighbors below the overview.
+
+Point at a cell in either view to preview its row:column and label. Click to jump, or drag
+across the map and release over the destination. Press `Esc` or release outside to cancel.
+`Ctrl-O` jumps back. `Shift+click` extends the selection to another cell in the same grid.
 
 `]f` followed by a character finds the next label in this row beginning with it. `[f`
 searches backwards. For example, `]fa` finds the next label starting with a. `]t [t` stop

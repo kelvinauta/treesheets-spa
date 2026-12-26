@@ -921,6 +921,13 @@ msgid "Discard Changes"
 msgstr "Descartar cambios"
 
 msgid ""
+"Drag to preview cells, release to jump. Shift+click extends a selection in "
+"the same grid. Ctrl-O jumps back."
+msgstr ""
+"Arrastre para previsualizar celdas y suelte para saltar. Mayús+clic amplía "
+"la selección en la misma cuadrícula. Ctrl-O vuelve al origen."
+
+msgid ""
 "E<< ungroups from inside. 3<< removes up to three nested parents. In Visual "
 "mode use > or < once."
 msgstr ""
@@ -1639,6 +1646,9 @@ msgstr "Marcar celdas separadas para aplicarles un estilo"
 msgid "Maximum number of launches reached."
 msgstr ""
 "Se alcanzó el límite de archivos o enlaces que se pueden abrir a la vez."
+
+msgid "Minimap"
+msgstr "Minimapa"
 
 msgid "Minimize on close"
 msgstr "Minimizar al cerrar"

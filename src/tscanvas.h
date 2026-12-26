@@ -7,7 +7,11 @@ struct TSCanvas : public wxScrolledCanvas {
     double zoomgesturebase {1.0};
     bool showmap {false};
     wxBitmap minimap;
-    wxRect mapview;
+    wxRect mapview, maparea;
+    wxPoint mapmouse {-1, -1};
+    vector<pair<wxRect, wxPoint>> neighbors;
+    vector<pair<weak_ptr<Grid>, int>> mapcells;
+    bool mapdrag {false};
     int maplayout {-1};
     // Scrolls while a selection is dragged beyond the edge of the canvas, which the pointer
     // standing still out there doesn't report motion events for.
@@ -34,7 +38,12 @@ struct TSCanvas : public wxScrolledCanvas {
         Bind(wxEVT_GESTURE_ZOOM, &TSCanvas::OnZoomGesture, this, wxID_ANY);
         Bind(wxEVT_PAINT, &TSCanvas::OnPaint, this);
         Bind(wxEVT_MOTION, &TSCanvas::OnMotion, this);
+        Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent &) {
+            mapdrag = false;
+            MapHover({-1, -1});
+        });
         Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent &me) {
+            MapHover({-1, -1});
             if (DragsBeyondEdge(me)) {
                 StartAutoScroll();
             } else {
@@ -85,6 +94,7 @@ struct TSCanvas : public wxScrolledCanvas {
                        double(sel.height) * mapview.height < gap * double(view->sy));
         int w = minimap.GetWidth() + 3 * gap;
         int h = minimap.GetHeight() + 3 * gap + (detail ? 7 * gap : 0);
+        if (size.y >= FromDIP(120)) { h += 3 * gap; }
         wxRect area(size.x - w - gap, gap, w, h);
         auto pos = GetViewStart() - wxPoint(doc->centerx, doc->centery);
         double scale = doc->currentviewscale;
@@ -94,10 +104,41 @@ struct TSCanvas : public wxScrolledCanvas {
         return area;
     }
 
+    Selection MapCell(wxPoint p) const {
+        if (maplayout != doc->layouts || !maparea.Contains(p)) { return {}; }
+        for (auto &[tile, pos] : neighbors) {
+            auto &grid = doc->selected.grid;
+            if (tile.Contains(p) && grid && pos.x < grid->xs && pos.y < grid->ys) {
+                return {grid, pos.x, pos.y, 1, 1};
+            }
+        }
+        int pad = 3 * FromDIP(8) / 2;
+        p -= maparea.GetPosition() + wxPoint(pad, pad);
+        if (!wxRect(minimap.GetSize()).Contains(p)) { return {}; }
+        auto &[ref, i] = mapcells[p.y * minimap.GetWidth() + p.x];
+        auto grid = ref.lock();
+        if (!grid || i >= grid->cells.size()) { return {}; }
+        return {grid, i % grid->xs, i / grid->xs, 1, 1};
+    }
+
+    void MapHover(wxPoint p) {
+        if (!maparea.Contains(p)) { p = {-1, -1}; }
+        if (p == mapmouse) { return; }
+        mapmouse = p;
+        auto dest = MapCell(p);
+        doc->SetHoverShade({});
+        doc->SetHoverNote({});
+        doc->SetHoverCursor(dest.grid ? wxCURSOR_HAND : wxCURSOR_NONE);
+        if (!maparea.IsEmpty()) { RefreshRect(maparea, false); }
+    }
+
     void DrawMap(wxDC &dc) {
         auto *view = doc->currentdrawroot;
         auto size = GetClientSize();
-        if (!view || !view->sx || !view->sy || min(size.x, size.y) < FromDIP(64)) { return; }
+        if (!view || !view->sx || !view->sy || min(size.x, size.y) < FromDIP(64)) {
+            maparea = {};
+            return;
+        }
         auto project = [](wxRect r, Cell *root, wxRect target) {
             double dx = double(target.width) / root->sx, dy = double(target.height) / root->sy;
             return wxRect(target.x + wxRound(r.x * dx), target.y + wxRound(r.y * dy),
@@ -132,11 +173,21 @@ struct TSCanvas : public wxScrolledCanvas {
             mapdc.Clear();
             wxPen line(LightColor(0xd4c7bc));
             wxBrush ink(LightColor(0x857364));
-            auto draw = [&](auto &self, Cell *p, int x, int y, Cell *base, wxRect target) -> void {
+            // Index the rendered pixels, not every cell in the sheet. Layout may come from a
+            // temporary clone when zoomed, so follow the same path in the live document.
+            mapcells.assign(w * h, {});
+            auto draw = [&](auto &self, Cell *p, Cell *live, int x, int y, Cell *base,
+                            wxRect target) -> void {
                 if (!p->GridShown(doc.get())) { return; }
-                for (auto &c : p->grid->cells) {
+                loopv(i, p->grid->cells) {
+                    auto &c = p->grid->cells[i];
                     int cx = x + c->ox, cy = y + c->oy;
                     auto r = project({cx, cy, c->sx, c->sy}, base, target);
+                    auto hit = wxRect(0, 0, w, h).Intersect(r);
+                    for (int row = hit.y; row < hit.y + hit.height; ++row) {
+                        fill_n(mapcells.begin() + row * w + hit.x, hit.width,
+                               pair<weak_ptr<Grid>, int>(live->grid, i));
+                    }
                     bool outline = r.width > 3 && r.height > 3;
                     if (outline || c->cellcolor != p->cellcolor) {
                         mapdc.SetPen(outline ? line : *wxTRANSPARENT_PEN);
@@ -153,14 +204,14 @@ struct TSCanvas : public wxScrolledCanvas {
                     }
                     if (c.get() == focus) {
                         mapview = project({cx, cy, c->minx, c->miny}, base, target);
-                        self(self, view, 0, 0, view, mapview);
+                        self(self, view, view, 0, 0, view, mapview);
                     } else {
-                        self(self, c.get(), cx, cy, base, target);
+                        self(self, c.get(), live->grid->cells[i].get(), cx, cy, base, target);
                     }
                 }
             };
             mapview = wxRect(0, 0, w, h);
-            draw(draw, root, 0, 0, root, mapview);
+            draw(draw, root, doc->root.get(), 0, 0, root, mapview);
             maplayout = doc->layouts;
         }
         auto pos = GetViewStart() - wxPoint(doc->centerx, doc->centery);
@@ -171,6 +222,8 @@ struct TSCanvas : public wxScrolledCanvas {
         auto sel = doc->SelectRect(doc->selected);
         auto area = MapArea(sel);
         if (GetUpdateRegion().Contains(area) == wxOutRegion) { return; }
+        maparea = area;
+        neighbors.clear();
         sel.Offset(-gutter, -gutter);
         int gap = FromDIP(8), pad = 3 * gap / 2;
         auto blue = wxColour(28, 116, 220), orange = wxColour(232, 73, 16);
@@ -196,41 +249,73 @@ struct TSCanvas : public wxScrolledCanvas {
             dc.DrawRectangle(r);
         }
         auto &s = doc->selected;
-        if (!s.grid) { return; }
-        auto r = project(sel, view, mapview);
-        if (max(r.width, r.height) >= FromDIP(12)) {
-            r.Inflate(max(0, (gap + 1 - r.width) / 2), max(0, (gap + 1 - r.height) / 2));
+        if (s.grid) {
+            auto r = project(sel, view, mapview);
+            if (max(r.width, r.height) >= FromDIP(12)) {
+                r.Inflate(max(0, (gap + 1 - r.width) / 2), max(0, (gap + 1 - r.height) / 2));
+                dc.SetPen(wxPen(*wxWHITE, FromDIP(4)));
+                dc.DrawRectangle(r);
+                dc.SetPen(wxPen(orange, FromDIP(2)));
+                dc.DrawRectangle(r);
+            } else {
+                dc.SetPen(wxPen(*wxWHITE, FromDIP(2)));
+                dc.SetBrush(wxBrush(orange));
+                dc.DrawCircle(r.x + r.width / 2, r.y + r.height / 2, FromDIP(6));
+            }
+        }
+        auto pointer = mapmouse - area.GetPosition() - wxPoint(pad, pad);
+        if (wxRect(minimap.GetSize()).Contains(pointer) && MapCell(mapmouse).grid) {
+            dc.SetBrush(*wxTRANSPARENT_BRUSH);
             dc.SetPen(wxPen(*wxWHITE, FromDIP(4)));
-            dc.DrawRectangle(r);
-            dc.SetPen(wxPen(orange, FromDIP(2)));
-            dc.DrawRectangle(r);
-        } else {
-            dc.SetPen(wxPen(*wxWHITE, FromDIP(2)));
-            dc.SetBrush(wxBrush(orange));
-            dc.DrawCircle(r.x + r.width / 2, r.y + r.height / 2, FromDIP(6));
+            dc.DrawCircle(pointer, gap);
+            dc.SetPen(wxPen(blue, FromDIP(2)));
+            dc.DrawCircle(pointer, gap);
         }
         int top = minimap.GetHeight() + 3 * gap;
         if (area.height <= top) { return; }
         dc.SetDeviceOrigin(area.x, area.y + top);
         dc.SetPen(wxPen(LightColor(0xd4c7bc)));
         dc.DrawLine(gap, 0, area.width - gap, 0);
-        auto &g = *s.grid;
-        auto &v = doc->vim;
-        bool lead = v.Selecting() && !s.TextEdit() && v.x >= s.x && v.x < s.x + s.xs &&
-                    v.y >= s.y && v.y < s.y + s.ys;
-        int x = lead ? v.x : min(s.x, g.xs - 1), y = lead ? v.y : min(s.y, g.ys - 1);
-        int cols = min(7, g.xs), rows = min(5, g.ys);
-        int x0 = clamp(x - cols / 2, 0, g.xs - cols), y0 = clamp(y - rows / 2, 0, g.ys - rows);
-        int dx = min(2 * gap, minimap.GetWidth() / cols), dy = min(2 * gap, 5 * gap / rows);
-        dc.SetPen(*wxTRANSPARENT_PEN);
-        loop(j, rows) loop(i, cols) {
-            auto &c = g.C(x0 + i, y0 + j);
-            bool active = x0 + i == x && y0 + j == y;
-            auto color = LightColor(c->HasContent() ? 0x978474 : 0xe2dad4);
-            dc.SetBrush(wxBrush(active ? orange : color));
-            dc.DrawRectangle((area.width - cols * dx) / 2 + i * dx,
-                             (area.height - top - rows * dy) / 2 + j * dy, dx - 1, dy - 1);
+        if (s.grid && area.height > top + 3 * gap) {
+            auto &g = *s.grid;
+            auto &v = doc->vim;
+            bool lead = v.Selecting() && !s.TextEdit() && v.x >= s.x && v.x < s.x + s.xs &&
+                        v.y >= s.y && v.y < s.y + s.ys;
+            int x = lead ? v.x : min(s.x, g.xs - 1), y = lead ? v.y : min(s.y, g.ys - 1);
+            int cols = min(7, g.xs), rows = min(5, g.ys);
+            int x0 = clamp(x - cols / 2, 0, g.xs - cols), y0 = clamp(y - rows / 2, 0, g.ys - rows);
+            int dx = min(2 * gap, minimap.GetWidth() / cols), dy = min(2 * gap, 5 * gap / rows);
+            int left = (area.width - cols * dx) / 2;
+            int offset = (7 * gap - rows * dy) / 2;
+            dc.SetPen(*wxTRANSPARENT_PEN);
+            loop(j, rows) loop(i, cols) {
+                auto &c = g.C(x0 + i, y0 + j);
+                bool active = x0 + i == x && y0 + j == y;
+                auto color = LightColor(c->HasContent() ? 0x978474 : 0xe2dad4);
+                wxRect tile(left + i * dx, offset + j * dy, dx, dy);
+                tile.Offset(area.x, area.y + top);
+                neighbors.emplace_back(tile, wxPoint(x0 + i, y0 + j));
+                dc.SetBrush(wxBrush(tile.Contains(mapmouse) ? blue : active ? orange : color));
+                dc.DrawRectangle(left + i * dx, offset + j * dy, dx - 1, dy - 1);
+            }
         }
+        auto dest = MapCell(mapmouse);
+        auto &preview = dest.grid ? dest : s;
+        if (!preview.grid) { return; }
+        auto text = wxString::Format("%d:%d", preview.y + 1, preview.x + 1);
+        if (auto *c = preview.GetCell()) {
+            auto &label = c->HasText() ? c->text.t : c->note;
+            if (!label.empty()) { text << "   " << label.Left(120).BeforeFirst('\n'); }
+        } else if (!preview.Thin()) {
+            text << "   " << preview.xs << " × " << preview.ys;
+        }
+        dc.SetDeviceOrigin(area.x, area.GetBottom() + 1 - 3 * gap);
+        dc.SetFont(GetFont());
+        dc.SetTextForeground(LightColor(dest.grid ? 0x9c490c : 0x473329));
+        dc.SetBackgroundMode(wxTRANSPARENT);
+        wxRect rect(gap, 0, area.width - 2 * gap, 3 * gap);
+        dc.DrawLabel(wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, rect.width), rect,
+                     wxALIGN_CENTER);
     }
 
     void OnPaint(wxPaintEvent &event) {
@@ -238,7 +323,11 @@ struct TSCanvas : public wxScrolledCanvas {
         // Layout already supplies our bounds. Avoid measuring text again after drawing it.
         dc.DisableAutomaticBoundingBoxUpdates();
         doc->Draw(dc);
-        if (showmap) { DrawMap(dc); }
+        if (showmap && doc->vim.hints.empty()) {
+            DrawMap(dc);
+        } else {
+            maparea = {};
+        }
         if (!doc->vim.hints.empty()) {
             dc.SetDeviceOrigin(0, 0);
             bool compact = doc->vim.hints.back().keys.size() > 2;
@@ -280,6 +369,10 @@ struct TSCanvas : public wxScrolledCanvas {
     };
 
     void OnMotion(wxMouseEvent &me) {
+        if (mapdrag || (!pressedoncanvas && !me.MiddleIsDown())) {
+            MapHover(me.GetPosition());
+            if (mapdrag || maparea.Contains(me.GetPosition()) || me.LeftIsDown()) { return; }
+        }
         auto beyondedge = DragsBeyondEdge(me);
         wxInfoDC dc(this);
         if (!beyondedge) { doc->UpdateHover(dc, me.GetX(), me.GetY()); }
@@ -398,6 +491,14 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnLeftDown(wxMouseEvent &me) {
+        if (maparea.Contains(me.GetPosition())) {
+            SetFocus();
+            pressedoncanvas = false;
+            mapdrag = true;
+            CaptureMouse();
+            MapHover(me.GetPosition());
+            return;
+        }
         AltWithMouse(me);
 #ifndef __WXMSW__
         // seems to not want to give the canvas focus otherwise (thinks its already in focus
@@ -425,6 +526,32 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnLeftUp(wxMouseEvent &me) {
+        if (std::exchange(mapdrag, false)) {
+            ReleaseMouse();
+            auto dest = MapCell(me.GetPosition());
+            MapHover({-1, -1});
+            if (!dest.grid) { return; }
+            auto &vim = doc->vim;
+            auto &s = doc->selected;
+            bool extend = me.ShiftDown() && s.grid == dest.grid && !s.Thin();
+            if (!extend && (!dest.EqLoc(s) || s.TextEdit())) { vim.Remember(vim.Here()); }
+            vim.Finish();
+            vim.message.clear();
+            if (extend) {
+                Selection anchor(s.grid, vim.Selecting() ? vim.ax : s.x,
+                                 vim.Selecting() ? vim.ay : s.y, 1, 1);
+                doc->begindrag = anchor;
+                s.Merge(anchor, dest);
+            } else {
+                doc->SetSelect(dest);
+            }
+            vim.External();
+            if (doc->MultiSel()) { doc->multiselanchor = s; }
+            doc->ScrollOrZoom(true);
+            frame->UpdateStatus(doc->selected, true);
+            ShowTrail();
+            return;
+        }
         AltWithMouse(me);
         pressedoncanvas = false;
         doc->knobdrag = false;
@@ -440,6 +567,7 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnRightDown(wxMouseEvent &me) {
+        if (mapdrag || maparea.Contains(me.GetPosition())) { return; }
         AltWithMouse(me);
         SetFocus();
         pressedoncanvas = true;
@@ -451,6 +579,7 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnLeftDoubleClick(wxMouseEvent &me) {
+        if (maparea.Contains(me.GetPosition())) { return OnLeftDown(me); }
         wxInfoDC dc(this);
         doc->UpdateHover(dc, me.GetX(), me.GetY());
         doc->DoubleClick(me.CmdDown(), me.ShiftDown());
@@ -528,13 +657,11 @@ struct TSCanvas : public wxScrolledCanvas {
 
     void OnHook(wxKeyEvent &ke) {
         int k = ke.GetKeyCode();
-        if (ke.GetModifiers() == wxMOD_CONTROL && k == 'M') {
-            showmap = !showmap;
-            minimap = wxNullBitmap;
-            maplayout = -1;
-            Refresh();
+        if (mapdrag) {
+            ke.Skip();
             return;
         }
+        MapHover({-1, -1});
         if (!doc->vim.hints.empty() && (ke.ControlDown() || ke.AltDown())) { return EditKey(27); }
         if ((ke.GetModifiers() == wxMOD_ALT || ke.GetModifiers() == (wxMOD_ALT | wxMOD_SHIFT)) &&
             (k == 'H' || k == 'J' || k == 'K' || k == 'L') && !doc->vim.Typing() &&
@@ -585,6 +712,15 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnKeyDown(wxKeyEvent &ke) {
+        // Mouse capture can bypass the character hook.
+        if (mapdrag) {
+            if (ke.GetKeyCode() == WXK_ESCAPE) {
+                mapdrag = false;
+                ReleaseMouse();
+                MapHover({-1, -1});
+            }
+            return;
+        }
 #ifdef __WXGTK__
         // Char events can't tell CTRL+TAB from CTRL+I (see Document::Key()), and letting GTK
         // have it moves the focus away from the canvas.
@@ -660,6 +796,7 @@ struct TSCanvas : public wxScrolledCanvas {
     }
 
     void OnMouseWheel(wxMouseEvent &me) {
+        if (mapdrag || maparea.Contains(me.GetPosition())) { return; }
         if (!doc->vim.hints.empty()) { EditKey(27); }
         AltWithMouse(me);
         bool ctrl = me.CmdDown();
@@ -722,6 +859,7 @@ struct TSCanvas : public wxScrolledCanvas {
         se.Skip();
     }
     void OnContextMenuClick(wxContextMenuEvent &cme) {
+        if (maparea.Contains(ScreenToClient(cme.GetPosition()))) { return; }
         if (lastrmbwaswithctrl) {
             auto tagmenu = make_unique<wxMenu>();
             doc->RecreateTagMenu(*tagmenu);
