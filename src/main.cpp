@@ -326,6 +326,7 @@ enum {
     A_CELLS,
     A_TAGS,
     A_TABS,
+    A_REGISTERPANEL,
     A_TAGSET = 1000,  // and all values from here on
 #ifdef ENABLE_LOBSTER
     A_SCRIPT = 2000,  // and all values from here on

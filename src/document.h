@@ -1911,6 +1911,29 @@ struct Document {
         return ExportFile(exportfilename, action, true);
     }
 
+    wxBitmap RegisterBitmap(Cell &cell) {
+        auto saved =
+            tuple(scrollx, scrolly, maxx, maxy, pathscalebias, sys->darkennonmatchingcells);
+        scrollx = scrolly = pathscalebias = 0;
+        sys->darkennonmatchingcells = false;
+        wxInfoDC measure(canvas);
+        ResetFont(measure);
+        cell.LazyLayout(this, measure, 0, cell.ColWidth(), false);
+        cell.AlignContent(this);
+        maxx = min(cell.sx, canvas->FromDIP(1024));
+        maxy = min(cell.sy, canvas->FromDIP(512));
+        wxBitmap bitmap(maxx, maxy);
+        wxMemoryDC dc(bitmap);
+        dc.SetBackground(wxBrush(LightColor(cell.cellcolor)));
+        dc.Clear();
+        dc.SetTextForeground(sys->rubberbandcolor);
+        ResetFont(dc);
+        cell.Render(this, 0, 0, dc, 0, 0, 0, 0, 0, cell.ColWidth(), 0);
+        tie(scrollx, scrolly, maxx, maxy, pathscalebias, sys->darkennonmatchingcells) = saved;
+        ResetFont();
+        return bitmap;
+    }
+
     wxBitmap GetBitmap() {
         maxx = layoutxs;
         maxy = layoutys;

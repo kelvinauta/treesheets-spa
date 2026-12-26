@@ -40,6 +40,82 @@ struct FormulaCompleter : wxTextCompleterSimple {
     }
 };
 
+struct RegisterPanel : wxVListBox {
+    using wxVListBox::wxVListBox;
+    struct Row {
+        VimPicker::Item item;
+        weak_ptr<Cell> value;
+        wxBitmap bitmap;
+        bool changed {false};
+    };
+    vector<Row> rows;
+
+    wxSize PreviewSize(size_t i) const {
+        auto &bm = rows[i].bitmap;
+        if (!bm.IsOk()) { return {0, 0}; }
+        int width = max(1, GetClientSize().x - FromDIP(52));
+        double scale =
+            min({1.0, double(width) / bm.GetWidth(), double(FromDIP(156)) / bm.GetHeight()});
+        return {max(1, wxRound(bm.GetWidth() * scale)), max(1, wxRound(bm.GetHeight() * scale))};
+    }
+
+    wxCoord OnMeasureItem(size_t i) const override {
+        auto size = PreviewSize(i);
+        int height = max(GetCharHeight(), size.y);
+        if (size.x &&
+            size.x + FromDIP(60) + GetTextExtent(rows[i].item.group).x > GetClientSize().x) {
+            height += GetCharHeight();
+        }
+        return height + FromDIP(12);
+    }
+
+    void OnDrawBackground(wxDC &dc, const wxRect &rect, size_t i) const override {
+        auto bg = GetBackgroundColour();
+        bool dark = bg.GetLuminance() < 0.5;
+        if (rows[i].changed) {
+            bg = wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT)
+                     .ChangeLightness(dark ? 55 : 175);
+        } else if (i % 2) {
+            bg = bg.ChangeLightness(dark ? 105 : 96);
+        }
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(bg));
+        dc.DrawRectangle(rect);
+    }
+
+    void OnDrawItem(wxDC &dc, const wxRect &rect, size_t i) const override {
+        auto &row = rows[i];
+        auto size = PreviewSize(i);
+        auto r = rect;
+        r.Deflate(FromDIP(8), FromDIP(6));
+        dc.SetTextForeground(GetForegroundColour());
+        dc.SetFont(GetFont().Bold());
+        dc.DrawText(row.item.key, r.x, r.y);
+        int left = r.x + FromDIP(36);
+        dc.SetFont(GetFont().Smaller());
+        auto fg = GetForegroundColour();
+        dc.SetTextForeground(fg.ChangeLightness(fg.GetLuminance() < 0.5 ? 140 : 65));
+        int type = r.GetRight() - dc.GetTextExtent(row.item.group).x;
+        dc.DrawText(row.item.group, type, r.GetBottom() + 1 - dc.GetCharHeight());
+        if (!row.bitmap.IsOk()) {
+            dc.SetFont(GetFont());
+            dc.SetTextForeground(fg);
+            dc.DrawText(wxControl::Ellipsize(row.item.label, dc, wxELLIPSIZE_END,
+                                             max(1, type - left - FromDIP(8))),
+                        left, r.y);
+        } else if (size == row.bitmap.GetSize()) {
+            dc.DrawBitmap(row.bitmap, left, r.y);
+        } else if (auto *gc = dc.GetGraphicsContext()) {
+            gc->DrawBitmap(row.bitmap, left, r.y, size.x, size.y);
+        } else {
+            wxMemoryDC src;
+            src.SelectObjectAsSource(row.bitmap);
+            dc.StretchBlit(left, r.y, size.x, size.y, &src, 0, 0, row.bitmap.GetWidth(),
+                           row.bitmap.GetHeight());
+        }
+    }
+};
+
 struct TSFrame : wxFrame {
     TSApp *app;
 #ifdef __WXMSW__
@@ -72,6 +148,9 @@ struct TSFrame : wxFrame {
     wxFileSystemWatcher *watcher {nullptr};
     wxAuiNotebook *notebook {nullptr};
     wxAuiManager aui {this};
+    RegisterPanel *registers {nullptr};
+    wxString clipboard[2];
+    bool registerspending {false}, clipboarddirty {true};
     wxBitmap line_nw;
     wxBitmap line_sw;
     wxBitmapBundle foldsvg;
@@ -704,6 +783,7 @@ struct TSFrame : wxFrame {
                  _("&Decrease font size (CTRL+ALT+SHIFT+mousewheel)") + "\tCTRL+,");
         MyAppend(viewmenu, A_RESETFONTSIZE, _("&Reset font size") + "\tCTRL+-");
         viewmenu->AppendSeparator();
+        MyAppend(viewmenu, A_REGISTERPANEL, _("Register panel") + "\tALT+R", "", wxITEM_CHECK);
         MyAppend(viewmenu, A_TABS, _("Open tabs"));
         MyAppend(viewmenu, A_NEXTFILE, _("&Next tab") + "\tCTRL+TAB",
                  _("Go to the document in the next tab"));
@@ -952,6 +1032,42 @@ struct TSFrame : wxFrame {
         aui.AddPane(
             notebook,
             wxAuiPaneInfo().Name("notebook").Caption("Notebook").CenterPane().PaneBorder(false));
+        registers =
+            new RegisterPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+        registers->DisableFocusFromKeyboard();
+        registers->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) { ReFocus(); });
+        registers->Bind(wxEVT_LEFT_DCLICK, [this](wxMouseEvent &) { ReFocus(); });
+        registers->Bind(wxEVT_SHOW, [this](wxShowEvent &e) {
+            GetMenuBar()->Check(A_REGISTERPANEL, e.IsShown());
+            if (e.IsShown()) {
+                UpdateRegisters(true);
+            } else {
+                registers->Clear();
+                registers->rows.clear();
+                clipboard[0].clear();
+                clipboard[1].clear();
+            }
+            e.Skip();
+        });
+#if defined(__WXGTK3__) && defined(TREESHEETS_USE_PANGO)
+        for (auto selection : {GDK_SELECTION_CLIPBOARD, GDK_SELECTION_PRIMARY}) {
+            g_signal_connect_object(
+                gtk_clipboard_get(selection), "owner-change",
+                G_CALLBACK(+[](GtkClipboard *, GdkEventOwnerChange *, gpointer) {
+                    sys->frame->UpdateRegisters(true);
+                }),
+                registers->GetHandle(), GConnectFlags(0));
+        }
+#endif
+        aui.AddPane(registers, wxAuiPaneInfo()
+                                   .Name("registers")
+                                   .Caption(_("Registers"))
+                                   .Left()
+                                   .Movable(false)
+                                   .Floatable(false)
+                                   .BestSize(FromDIP(340), -1)
+                                   .MinSize(FromDIP(200), -1)
+                                   .Hide());
         auto perspective = sys->cfg->Read("perspective", "");
         aui.LoadPerspective(perspective);
         // LoadPerspective() hides every pane the saved layout doesn't mention, so toolbars
@@ -1586,7 +1702,7 @@ struct TSFrame : wxFrame {
                 };
                 collect(collect, *doc.root->grid, {});
             } else if (kind == A_REGISTERS) {
-                picker.Registers(doc.vim);
+                picker.items = VimPicker::Registers(doc.vim);
             } else if (kind == A_TAGS) {
                 if (doc.tags.empty()) {
                     return SetStatus(_("There are no tags in this document."));
@@ -1744,6 +1860,11 @@ struct TSFrame : wxFrame {
             case A_REGISTERS:
             case A_CELLS: return Browse(ce.GetId());
             case A_KEYS: return Browse(A_KEYS, canvas->doc->vim.pending);
+            case A_REGISTERPANEL:
+                aui.GetPane(registers).Show(!registers->IsShown());
+                aui.Update();
+                canvas->SetFocus();
+                return;
 
             case A_ALEFT: canvas->CursorScroll(-g_scrollratecursor, 0); break;
             case A_ARIGHT: canvas->CursorScroll(g_scrollratecursor, 0); break;
@@ -2165,6 +2286,7 @@ struct TSFrame : wxFrame {
         auto searchstring = ce.GetString();
         sys->darkennonmatchingcells = searchstring.Len() != 0;
         sys->searchstring = sys->casesensitivesearch ? searchstring : searchstring.Lower();
+        UpdateRegisters();
         GetCurrentTab()->Refresh();
     }
 
@@ -2550,6 +2672,7 @@ struct TSFrame : wxFrame {
         if (page == notebook->GetSelection()) {
             SetTitle("TreeSheets - " + wxFileName(filename).GetFullName() + mods);
             SetRepresentedFilename(filename);
+            UpdateRegisters();
         }
         notebook->SetPageText(
             page,
@@ -2563,6 +2686,48 @@ struct TSFrame : wxFrame {
         registrykey.SetValue("", value);
     }
 #endif
+
+    void UpdateRegisters(bool refreshclipboard = false) {
+        if (!registers || !registers->IsShown()) { return; }
+        clipboarddirty |= refreshclipboard;
+        if (std::exchange(registerspending, true)) { return; }
+        CallAfter([this] {
+            registerspending = false;
+            auto *canvas = GetCurrentTab();
+            if (!canvas || !registers->IsShown()) { return; }
+            auto &vim = canvas->doc->vim;
+            if (std::exchange(clipboarddirty, false)) {
+                clipboard[0] = vim.RegisterText('+').Left(240);
+                clipboard[1] = vim.RegisterText('*').Left(240);
+            }
+            auto &rows = registers->rows;
+            map<Cell *, wxBitmap> previews;
+            for (auto &row : rows) {
+                if (auto value = row.value.lock()) { previews[value.get()] = row.bitmap; }
+            }
+            vector<RegisterPanel::Row> next;
+            int latest = -1;
+            for (auto &item : VimPicker::Registers(vim, clipboard)) {
+                auto it = sys->registers.find(item.id);
+                auto value = it == sys->registers.end() ? nullptr : it->second.value;
+                auto &row = next.emplace_back(std::move(item), value);
+                if (value) {
+                    auto &bitmap = previews[value.get()];
+                    if (!bitmap.IsOk()) { bitmap = vim.doc.RegisterBitmap(*value); }
+                    row.bitmap = bitmap;
+                }
+                row.changed = !rows.empty() && !ranges::any_of(rows, [&](auto &old) {
+                    return old.item == row.item && old.value.lock() == value;
+                });
+                if (row.changed) { latest = int(next.size()) - 1; }
+            }
+            if (latest < 0 && rows.size() == next.size()) { return; }
+            rows = std::move(next);
+            registers->SetItemCount(rows.size());
+            registers->SetSelection(latest);
+            registers->Refresh();
+        });
+    }
 
     void ShowMode(Document *doc) {
         auto *bar = GetStatusBar();

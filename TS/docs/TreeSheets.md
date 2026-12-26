@@ -192,6 +192,11 @@ selection. `Ctrl-A Ctrl-X` add or subtract a count from the next decimal integer
 REGISTERS AND REPETITION
 ------------------------
 
+`Alt-R` shows or hides the register panel on the left. It follows changes across tabs.
+Each row shows the key and a miniature of the copied cells, including images, formatting
+and nested grids. Large grids show their top left corner. Sizes are columns × rows.
+Macros and special registers show text. The latest changes are highlighted.
+
 `g"`, `:reg` or `:registers` opens the register list with contents and dimensions. Enter
 puts the selected register after the cursor, Shift+Enter before. To pick a register before
 an operator, press `"` then Tab. In Insert, search and command prompts, `Ctrl-R` followed

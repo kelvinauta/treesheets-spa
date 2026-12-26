@@ -485,7 +485,7 @@ struct TSCanvas : public wxScrolledCanvas {
             choosing = true;
             {
                 VimPicker picker(frame, _("Registers"), {}, 0);
-                picker.Registers(vim);
+                picker.items = VimPicker::Registers(vim);
                 k = picker.Choose();
             }
             SetFocus();

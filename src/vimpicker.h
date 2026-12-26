@@ -2,6 +2,7 @@ struct VimPicker : wxDialog {
     struct Item {
         wxString key, label, group, detail;
         int id {0};
+        bool operator==(const Item &) const = default;
     };
     vector<Item> items;
     vector<int> matches;
@@ -168,14 +169,16 @@ struct VimPicker : wxDialog {
         list->Thaw();
     }
 
-    void Registers(Vim &vim) {
+    static vector<Item> Registers(Vim &vim, const wxString *clipboard = nullptr) {
+        vector<Item> items;
         for (int name : string_view("\"0123456789-abcdefghijklmnopqrstuvwxyz.:/%+*")) {
             wxString type, preview;
             auto it = sys->registers.find(name);
             if (name == '+' || name == '*') {
                 type = name == '+' ? _("Clipboard") : _("Primary selection");
-                preview = vim.RegisterText(name).Left(240);
+                preview = clipboard ? clipboard[name == '*'] : vim.RegisterText(name).Left(240);
                 Text::FilterControls(preview);
+                if (clipboard && preview.empty()) { continue; }
             } else if (it != sys->registers.end() && it->second.value->grid) {
                 auto &r = it->second;
                 auto &grid = *r.value->grid;
@@ -183,17 +186,18 @@ struct VimPicker : wxDialog {
                        : r.shape == Vim::Columns ? _("Columns")
                                                  : _("Cells");
                 type << "   " << grid.xs << " × " << grid.ys;
-                for (auto &cell : grid.cells) {
+                loopv(i, grid.cells) {
+                    auto &cell = grid.cells[i];
                     if (preview.size() > 120) {
                         preview += "…";
                         break;
                     }
-                    if (!preview.empty()) { preview << "  ·  "; }
+                    if (i) { preview << "  ·  "; }
                     preview << cell->text.t.Left(120);
                     if (cell->grid) { preview << " […]"; }
                 }
             } else {
-                preview = vim.RegisterText(name).Left(240);
+                preview = vim.RegisterText(name, 240).Left(240);
                 if (preview.empty()) { continue; }
                 type = name == '%'                  ? _("File")
                        : name == '.'                ? _("Insertion")
@@ -204,6 +208,7 @@ struct VimPicker : wxDialog {
             }
             items.push_back({wxString('"') + wxUniChar(name), preview, type, {}, name});
         }
+        return items;
     }
 
     void Actions(TSFrame &frame) {
@@ -388,6 +393,7 @@ struct VimPicker : wxDialog {
             _("gUiw capitalizes a word. In Visual use u or U."));
         add("Ctrl-W   Ctrl-U", _("Erase a word or back to the start"));
         group = _("Registers");
+        add("Alt-R", _("Show or hide the register panel"));
         add("g\"   :reg", _("Inspect registers and choose one to put"),
             _("Enter puts after, Shift+Enter before. Use :reg a to find a. A macro is shown as "
               "keystrokes, not executed."));

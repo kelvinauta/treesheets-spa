@@ -319,7 +319,7 @@ struct Vim {
         doc.OnIdle();
     }
 
-    wxString RegisterText(int name) const {
+    wxString RegisterText(int name, size_t limit = wxString::npos) const {
         if (name == '%') { return doc.filename; }
         if (name == ':') { return sys->lastcommand; }
         if (name == '.') { return sys->lastinsert; }
@@ -338,6 +338,7 @@ struct Vim {
         if (auto it = sys->macros.find(name); it != sys->macros.end()) {
             wxString keys;
             for (int key : it->second) {
+                if (keys.size() >= limit) { break; }
                 if (key == 27) {
                     keys << "<Esc>";
                 } else if (key == '\r') {
@@ -405,6 +406,7 @@ struct Vim {
                 marks['^'] = Here();
                 if (s.cursor > insertstart) {
                     sys->lastinsert = cell->text.t.Mid(insertstart, s.cursor - insertstart);
+                    sys->frame->UpdateRegisters();
                 }
             }
             insertstart = -1;
@@ -602,6 +604,7 @@ struct Vim {
             sys->macros.erase(name);
             regs[name] = last;
         }
+        sys->frame->UpdateRegisters(name == '+' || name == '*');
     }
 
     void Put(bool after, int n) {
@@ -1480,6 +1483,7 @@ struct Vim {
         if (!term.empty()) {
             sys->searchstring = sys->casesensitivesearch ? term : term.Lower();
             sys->frame->filter->ChangeValue(term);
+            sys->frame->UpdateRegisters();
         }
         sys->darkennonmatchingcells = !sys->searchstring.empty();
         Finish();
@@ -1727,6 +1731,7 @@ struct Vim {
                 Ex(line.Mid(1));
                 if (!failed && !picker) {
                     sys->lastcommand = line.Mid(1);
+                    sys->frame->UpdateRegisters();
                 }
             } else {
                 Search(line.Mid(1), reverse = line[0] == '?');
@@ -2366,6 +2371,7 @@ struct Vim {
                 recording = 0;
             } else {
                 sys->macros[recording].push_back(k);
+                sys->frame->UpdateRegisters();
             }
         }
         if (!s.grid) { doc.SetSelect({doc.WalkPath(doc.drawpath)->grid, 0, 0, 1, 1}); }
@@ -2417,6 +2423,7 @@ struct Vim {
                     recording = k;
                     if (!append) {
                         sys->macros[k].clear();
+                        sys->frame->UpdateRegisters();
                     }
                     return;
                 }
