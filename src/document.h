@@ -834,7 +834,13 @@ struct Document {
             return;
         }
         if (!before.rect.IsEmpty()) { RefreshDocRect(before.rect); }
-        if (auto r = SelectRect(selected); !r.IsEmpty()) { RefreshDocRect(r); }
+        auto r = SelectRect(selected);
+        if (!r.IsEmpty()) { RefreshDocRect(r); }
+        if (canvas->minimap.IsOk() && (r != before.rect || vim.Selecting())) {
+            auto area = canvas->MapArea(before.rect);
+            canvas->RefreshRect(area, false);
+            if (auto next = canvas->MapArea(r); next != area) { canvas->RefreshRect(next, false); }
+        }
     }
 
     // Grid::Layout() has to revisit every cell in a grid on every call, even when only
@@ -2408,6 +2414,10 @@ struct Document {
                 wxRect newrect = editedsel.grid->GetRect(this, editedsel);
                 newrect.Union(oldrect);
                 RefreshDocRect(newrect);
+                if (canvas->minimap.IsOk()) {
+                    canvas->maplayout = -1;
+                    canvas->RefreshRect(canvas->MapArea(newrect), false);
+                }
             } else {
                 canvas->Refresh();
             }

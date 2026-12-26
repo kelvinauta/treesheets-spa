@@ -313,6 +313,7 @@ struct VimPicker : wxDialog {
               "cell short. Repeat with ; or reverse with ,"));
         add("Ctrl-D/U   Ctrl-F/B", _("Half page or whole page down/up"));
         add("zt   zz   zb", _("Scroll to top, middle or bottom"));
+        add("Ctrl-M", _("Show or hide the minimap"));
         add("Tab   Shift+Tab   zi zu", _("Zoom in or out"),
             _("Tab zooms toward the selected grid. Shift+Tab zooms out one level. Zoom leaves font "
               "sizes unchanged."));
