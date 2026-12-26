@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TreeSheets 2.25.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 05:06+0000\n"
+"POT-Creation-Date: 2026-12-16 10:42+0000\n"
 "PO-Revision-Date: 2026-12-14 01:06+0000\n"
 "Last-Translator: TreeSheets contributors\n"
 "Language-Team: Spanish\n"
@@ -290,15 +290,14 @@ msgstr "...y pasar a la primera celda de la nueva fila"
 msgid "...and progress to the next cell on the right"
 msgstr "...y pasar a la siguiente celda a la derecha"
 
+msgid ""
+"10+l adds ten columns on the right. 10+j adds ten rows below. 10++ does both."
+msgstr ""
+"10+l añade diez columnas a la derecha. 10+j añade diez filas debajo. 10++ "
+"hace ambas cosas."
+
 msgid "1:1 scale restored."
 msgstr "Escala 1:1 restaurada."
-
-msgid ""
-"3>> increases the size by three steps. In Visual mode use > or < once. "
-"Children keep their size."
-msgstr ""
-"3>> aumenta el tamaño tres pasos. En modo Visual pulse > o < una vez. Las "
-"celdas hijas conservan su tamaño."
 
 msgid "3o inserts three rows. Start typing immediately, or Ctrl-C to cancel."
 msgstr ""
@@ -311,14 +310,25 @@ msgstr ""
 "5 Ctrl-A suma cinco. En una selección, g Ctrl-A suma 1, 2, 3… a los números "
 "sucesivos."
 
-msgid "5G, 5gg and :5 jump to row five in the current grid."
-msgstr "5G, 5gg y :5 van a la quinta fila de la cuadrícula actual."
+msgid ""
+"5G and 5gg go to row five of the root grid. :5 stays in this grid. Ctrl-O "
+"returns to the previous position."
+msgstr ""
+"5G y 5gg van a la quinta fila de la cuadrícula raíz. :5 se queda en la "
+"cuadrícula actual. Ctrl-O vuelve a la posición anterior."
 
 msgid "<unnamed>"
 msgstr "<sin nombre>"
 
-msgid ">> larger text   << smaller text"
-msgstr ">> aumentar fuente   << reducir fuente"
+msgid ">> group   << ungroup   ir row   ic column   ig grid"
+msgstr ">> agrupar   << desagrupar   ir fila   ic columna   ig cuadrícula"
+
+msgid ""
+">j groups two cells vertically. >ig groups the grid. vjl> groups a 2 × 2 "
+"block. 3>> adds three levels. Use i to name the parent."
+msgstr ""
+">j agrupa dos celdas en vertical. >ig agrupa la cuadrícula. vjl> agrupa un "
+"bloque de 2 × 2. 3>> añade tres niveles. Pulse i para nombrar al padre."
 
 msgid "A temporary autosave file exists, would you like to load it instead?"
 msgstr ""
@@ -904,6 +914,13 @@ msgstr ""
 msgid "Discard Changes"
 msgstr "Descartar cambios"
 
+msgid ""
+"E<< ungroups from inside. 3<< removes up to three nested parents. In Visual "
+"mode use > or < once."
+msgstr ""
+"E<< desagrupa desde dentro. 3<< elimina hasta tres padres anidados. En modo "
+"Visual pulse > o < una vez."
+
 msgid "Edit &Note"
 msgstr "Editar n&ota"
 
@@ -1243,11 +1260,11 @@ msgstr "Búsqueda"
 msgid "Find, split or reunite tabs"
 msgstr "Buscar, separar o volver a juntar pestañas"
 
+msgid "First or last cell in the document"
+msgstr "Primera o última celda del documento"
+
 msgid "First, first occupied, last column"
 msgstr "Primera columna, primera ocupada, última"
-
-msgid "First, last or numbered row"
-msgstr "Primera fila, última o por número"
 
 msgid "Flatten a tree or split a label"
 msgstr "Aplanar un árbol o dividir una etiqueta"
@@ -1320,6 +1337,9 @@ msgstr "Estilo de cuadrícula"
 
 msgid "Grid too large."
 msgstr "La cuadrícula supera el tamaño permitido."
+
+msgid "Group cells under an untitled parent"
+msgstr "Agrupar celdas bajo un padre sin título"
 
 msgid "HTML (&Bullet points)..."
 msgstr "HTML (listas con &viñetas)..."
@@ -1444,6 +1464,9 @@ msgstr "Texto con sangría..."
 
 msgid "Insert New &NxN Grid"
 msgstr "Insertar cuadrícula de &N×N"
+
+msgid "Insert columns, rows or both"
+msgstr "Insertar columnas, filas o ambas"
 
 msgid "Insert last image"
 msgstr "Insertar última imagen"
@@ -2096,6 +2119,9 @@ msgstr "Registro de solo lectura."
 msgid "Record, stop, play or repeat a macro"
 msgstr "Grabar, detener, ejecutar o repetir una macro"
 
+msgid "Register panel"
+msgstr "Panel de registros"
+
 msgid "Register types differ."
 msgstr "Los tipos de registro no coinciden."
 
@@ -2144,6 +2170,9 @@ msgstr "Reemplazar &todo"
 
 msgid "Replace All"
 msgstr "Reemplazar todo"
+
+msgid "Replace empty parents with their children"
+msgstr "Sustituir padres vacíos por sus hijos"
 
 msgid "Replace in Current &Selection"
 msgstr "Reemplazar en la se&lección actual"
@@ -2348,6 +2377,9 @@ msgstr "Seleccionar primera celda &hija"
 msgid "Select a cell or a block to move."
 msgstr "Seleccione una celda o un bloque para moverlo."
 
+msgid "Select a cell or a block."
+msgstr "Seleccione una celda o un bloque."
+
 msgid "Select a range to limit which rows move. ! reverses the order."
 msgstr ""
 "Selecciona un intervalo para limitar las filas que se ordenan. ! invierte el "
@@ -2470,6 +2502,12 @@ msgstr "Mostrar los últimos cambios en un intervalo de fechas"
 
 msgid "Show only cells in current search"
 msgstr "Mostrar solo las celdas que coincidan con la búsqueda"
+
+msgid "Show or hide the minimap"
+msgstr "Mostrar u ocultar el minimapa"
+
+msgid "Show or hide the register panel"
+msgstr "Mostrar u ocultar el panel de registros"
 
 msgid "Show search matches or remove the filter"
 msgstr "Mostrar coincidencias o quitar el filtro"
@@ -2642,6 +2680,9 @@ msgstr "El documento se guardará sin cifrar."
 
 msgid "The link could not be opened."
 msgstr "No se pudo abrir el enlace."
+
+msgid "The parent has content."
+msgstr "El padre tiene contenido propio."
 
 msgid "The passwords differ."
 msgstr "Las contraseñas no coinciden."
@@ -3082,11 +3123,8 @@ msgstr ""
 msgid "gUiw capitalizes a word. In Visual use u or U."
 msgstr "gUiw pasa una palabra a mayúsculas. En modo Visual usa u o U."
 
-msgid ""
-"gg top   gs jump   gJ/K move rows   g>/< nest/promote   gw wrap   F1 more"
-msgstr ""
-"gg inicio   gs saltar   gJ/K mover filas   g>/< anidar/subir   gw agrupar   "
-"F1 más"
+msgid "gg top   gs jump   gJ/K move rows   g>/< nest/promote   F1 more"
+msgstr "gg inicio   gs saltar   gJ/K mover filas   g>/< anidar/subir   F1 más"
 
 msgid "gj/gk stay in the label. j/k return to the grid and change rows."
 msgstr ""
@@ -3124,9 +3162,6 @@ msgstr "j/k  Mover     /  Filtrar     q  Cerrar"
 
 msgid "nothing to resize"
 msgstr "No hay nada que redimensionar"
-
-msgid "o swap ends   Alt+hjkl move   Ctrl-Z undo   Esc finish"
-msgstr "o cambiar extremo   Alt+hjkl mover   Ctrl-Z deshacer   Esc terminar"
 
 msgid ""
 "o swaps ends. O switches sides of a rectangle. F extends to a cell by its "

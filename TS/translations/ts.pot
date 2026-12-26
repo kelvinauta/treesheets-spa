@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 05:06+0000\n"
+"POT-Creation-Date: 2026-12-16 10:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -286,12 +286,11 @@ msgstr ""
 msgid "...and progress to the next cell on the right"
 msgstr ""
 
-msgid "1:1 scale restored."
+msgid ""
+"10+l adds ten columns on the right. 10+j adds ten rows below. 10++ does both."
 msgstr ""
 
-msgid ""
-"3>> increases the size by three steps. In Visual mode use > or < once. "
-"Children keep their size."
+msgid "1:1 scale restored."
 msgstr ""
 
 msgid "3o inserts three rows. Start typing immediately, or Ctrl-C to cancel."
@@ -302,13 +301,20 @@ msgid ""
 "numbers."
 msgstr ""
 
-msgid "5G, 5gg and :5 jump to row five in the current grid."
+msgid ""
+"5G and 5gg go to row five of the root grid. :5 stays in this grid. Ctrl-O "
+"returns to the previous position."
 msgstr ""
 
 msgid "<unnamed>"
 msgstr ""
 
-msgid ">> larger text   << smaller text"
+msgid ">> group   << ungroup   ir row   ic column   ig grid"
+msgstr ""
+
+msgid ""
+">j groups two cells vertically. >ig groups the grid. vjl> groups a 2 × 2 "
+"block. 3>> adds three levels. Use i to name the parent."
 msgstr ""
 
 msgid "A temporary autosave file exists, would you like to load it instead?"
@@ -867,6 +873,11 @@ msgstr ""
 msgid "Discard Changes"
 msgstr ""
 
+msgid ""
+"E<< ungroups from inside. 3<< removes up to three nested parents. In Visual "
+"mode use > or < once."
+msgstr ""
+
 msgid "Edit &Note"
 msgstr ""
 
@@ -1172,10 +1183,10 @@ msgstr ""
 msgid "Find, split or reunite tabs"
 msgstr ""
 
-msgid "First, first occupied, last column"
+msgid "First or last cell in the document"
 msgstr ""
 
-msgid "First, last or numbered row"
+msgid "First, first occupied, last column"
 msgstr ""
 
 msgid "Flatten a tree or split a label"
@@ -1243,6 +1254,9 @@ msgid "Grid Style Rendering"
 msgstr ""
 
 msgid "Grid too large."
+msgstr ""
+
+msgid "Group cells under an untitled parent"
 msgstr ""
 
 msgid "HTML (&Bullet points)..."
@@ -1352,6 +1366,9 @@ msgid "Indented text..."
 msgstr ""
 
 msgid "Insert New &NxN Grid"
+msgstr ""
+
+msgid "Insert columns, rows or both"
 msgstr ""
 
 msgid "Insert last image"
@@ -1965,6 +1982,9 @@ msgstr ""
 msgid "Record, stop, play or repeat a macro"
 msgstr ""
 
+msgid "Register panel"
+msgstr ""
+
 msgid "Register types differ."
 msgstr ""
 
@@ -2010,6 +2030,9 @@ msgid "Replace &All"
 msgstr ""
 
 msgid "Replace All"
+msgstr ""
+
+msgid "Replace empty parents with their children"
 msgstr ""
 
 msgid "Replace in Current &Selection"
@@ -2205,6 +2228,9 @@ msgstr ""
 msgid "Select a cell or a block to move."
 msgstr ""
 
+msgid "Select a cell or a block."
+msgstr ""
+
 msgid "Select a range to limit which rows move. ! reverses the order."
 msgstr ""
 
@@ -2317,6 +2343,12 @@ msgid "Show last edits in specific date range"
 msgstr ""
 
 msgid "Show only cells in current search"
+msgstr ""
+
+msgid "Show or hide the minimap"
+msgstr ""
+
+msgid "Show or hide the register panel"
 msgstr ""
 
 msgid "Show search matches or remove the filter"
@@ -2478,6 +2510,9 @@ msgid "The document will be saved unencrypted."
 msgstr ""
 
 msgid "The link could not be opened."
+msgstr ""
+
+msgid "The parent has content."
 msgstr ""
 
 msgid "The passwords differ."
@@ -2870,8 +2905,7 @@ msgstr ""
 msgid "gUiw capitalizes a word. In Visual use u or U."
 msgstr ""
 
-msgid ""
-"gg top   gs jump   gJ/K move rows   g>/< nest/promote   gw wrap   F1 more"
+msgid "gg top   gs jump   gJ/K move rows   g>/< nest/promote   F1 more"
 msgstr ""
 
 msgid "gj/gk stay in the label. j/k return to the grid and change rows."
@@ -2900,9 +2934,6 @@ msgid "j/k  Move     /  Filter     q  Close"
 msgstr ""
 
 msgid "nothing to resize"
-msgstr ""
-
-msgid "o swap ends   Alt+hjkl move   Ctrl-Z undo   Esc finish"
 msgstr ""
 
 msgid ""
